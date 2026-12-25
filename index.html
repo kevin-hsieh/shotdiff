@@ -1,0 +1,2971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ShotDiff — Phone Camera Target Shot Tracker</title>
+  <meta name="description" content="Offline-ready phone camera target shot tracker for 7 ft gun range practice." />
+  <meta name="theme-color" content="#0d1014" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ShotDiff" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-3 sm:px-5 py-3 sm:py-4 space-y-3">
+
+    <!-- Top Header & Mode Switcher -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-[var(--border)]">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="4"></circle>
+              <line x1="12" y1="2" x2="12" y2="5"></line>
+              <line x1="12" y1="19" x2="12" y2="22"></line>
+              <line x1="2" y1="12" x2="5" y2="12"></line>
+              <line x1="19" y1="12" x2="22" y2="12"></line>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight truncate">ShotDiff</h1>
+            <p class="text-xs text-[var(--muted-foreground)] truncate">7 ft Target Shot Tracker</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnThemeToggle" type="button" title="Toggle light/dark theme" aria-label="Toggle theme"
+            class="px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+            Light
+          </button>
+          <span id="statusBadge" class="sm:hidden inline-flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] shrink-0">
+            <span id="statusDotMobile" class="w-2 h-2 rounded-full bg-[var(--success)]"></span>
+            <span id="statusTextMobile">Ready</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <nav class="grid grid-cols-3 sm:inline-flex w-full sm:w-auto p-1 rounded-lg bg-[var(--card)] border border-[var(--border)] gap-1" role="tablist" aria-label="Tracking Mode">
+          <button id="tabSimulator" data-mode="simulator" data-active="true" role="tab" aria-selected="true"
+            class="tab-btn px-2 sm:px-3 py-1.5 rounded-md text-xs font-medium transition-colors border border-transparent whitespace-nowrap text-center">
+            Simulator
+          </button>
+          <button id="tabPhoto" data-mode="photo" data-active="false" role="tab" aria-selected="false"
+            class="tab-btn px-2 sm:px-3 py-1.5 rounded-md text-xs font-medium transition-colors border border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)] whitespace-nowrap text-center">
+            Before / After
+          </button>
+          <button id="tabLive" data-mode="live" data-active="false" role="tab" aria-selected="false"
+            class="tab-btn px-2 sm:px-3 py-1.5 rounded-md text-xs font-medium transition-colors border border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)] whitespace-nowrap text-center">
+            Live Camera
+          </button>
+        </nav>
+
+        <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] shrink-0">
+          <span id="statusDotDesktop" class="w-2 h-2 rounded-full bg-[var(--success)]"></span>
+          <span id="statusTextDesktop">Ready</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Main Two-Column Responsive Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- Left / Primary Column: Target Viewport & Mode Controls -->
+      <main class="lg:col-span-8 space-y-3 min-w-0">
+
+        <!-- Contextual Mode Banner / Action Bar -->
+        <section id="controlsSimulator" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs text-[var(--muted-foreground)]">
+              <strong class="text-[var(--foreground)]">Chewed-up target loaded (38 old holes).</strong>
+              Tap the target directly to place a shot, or use quick fire:
+            </div>
+            <div class="flex items-center gap-1.5 text-xs">
+              <label for="simCaliber" class="text-[var(--muted-foreground)]">Caliber:</label>
+              <select id="simCaliber" class="bg-[var(--background)] border border-[var(--border)] rounded-md px-2 py-1 text-xs text-[var(--foreground)]">
+                <option value="22">.22 LR</option>
+                <option value="9" selected>9mm</option>
+                <option value="45">.45 ACP</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnFireOne" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 active:scale-[0.98] transition">
+              Fire 1 Shot
+            </button>
+            <button id="btnFireString" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 active:scale-[0.98] transition">
+              Fire 5-Rd String
+            </button>
+            <button id="btnSimNextMag" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] hover:border-[var(--foreground)] transition">
+              Reload / New Session
+            </button>
+            <button id="btnSimReset" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] border border-transparent hover:border-[var(--border)] transition">
+              Reset Target
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkSimSway" type="checkbox" checked class="accent-[var(--primary)]" />
+              Simulate target sway &amp; tilt
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkSimLighting" type="checkbox" checked class="accent-[var(--primary)]" />
+              Simulate lighting drift
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkSimOverlap" type="checkbox" class="accent-[var(--primary)]" />
+              Force tight cluster / overlap test
+            </label>
+          </div>
+        </section>
+
+        <section id="controlsPhoto" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <div class="text-xs text-[var(--muted-foreground)]">
+            <strong class="text-[var(--foreground)]">Handheld Before / After:</strong>
+            Snap or upload a baseline photo of your target before shooting, then a second photo after your magazine.
+          </div>
+
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            <label class="cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition text-center">
+              <span>1. Before Photo</span>
+              <input id="inputBeforePhoto" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <label class="cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition text-center">
+              <span>2. After Photo</span>
+              <input id="inputAfterPhoto" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <button id="btnPhotoAutoAlign" disabled class="px-3 py-2 rounded-lg text-xs font-medium bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] disabled:opacity-40 transition">
+              Auto-Align
+            </button>
+            <button id="btnPhotoPinAlign" disabled class="px-3 py-2 rounded-lg text-xs font-medium bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] disabled:opacity-40 transition">
+              3-Pin Align
+            </button>
+            <button id="btnPhotoPromoteBaseline" disabled class="col-span-2 sm:col-span-1 px-3 py-2 rounded-lg text-xs font-medium bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] disabled:opacity-40 transition">
+              Reload / New Session
+            </button>
+          </div>
+
+          <div id="photoPinHelper" class="hidden rounded-lg p-2.5 bg-[var(--background)] border border-[var(--border)] text-xs flex flex-wrap items-center justify-between gap-2">
+            <span id="photoPinPrompt" class="text-[var(--foreground)] font-medium">
+              Tap 3 matching target landmarks on BEFORE (1/3)
+            </span>
+            <button id="btnCancelPinAlign" class="px-2 py-1 rounded border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+              Cancel
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+            <span id="photoStatusLine">No photos loaded yet — or load a realistic sample pair to test.</span>
+            <button id="btnLoadSamplePair" class="text-[var(--link)] hover:underline font-medium shrink-0">
+              Load Sample Pair
+            </button>
+          </div>
+        </section>
+
+        <section id="controlsLive" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+            <span>
+              <strong class="text-[var(--foreground)]">Tripod / Bench Mode:</strong>
+              Aim rear camera at the 7 ft target, lock baseline, and track shots automatically once target sway settles.
+            </span>
+            <span id="liveStabilityBadge" class="font-mono px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">
+              Camera Off
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnToggleCamera" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+              Start Rear Camera
+            </button>
+            <button id="btnLiveBaseline" disabled class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] disabled:opacity-40 transition">
+              Capture Baseline
+            </button>
+            <button id="btnLiveCheckNow" disabled class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] disabled:opacity-40 transition">
+              Check Frame Now
+            </button>
+            <button id="btnLiveNextMag" disabled class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] disabled:opacity-40 transition">
+              Reload / New Session
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkLiveAutoDetect" type="checkbox" checked class="accent-[var(--primary)]" />
+              Auto-detect when settled
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkLiveMicAssist" type="checkbox" class="accent-[var(--primary)]" />
+              Acoustic trigger assist
+            </label>
+            <label class="inline-flex items-center gap-2">
+              Zoom
+              <input id="sliderLiveZoom" type="range" min="1" max="4" step="0.1" value="1" class="w-20" />
+              <span id="readoutLiveZoom" class="font-mono tabular-nums text-[var(--foreground)]">1.0x</span>
+            </label>
+          </div>
+
+          <div id="liveCameraError" class="hidden rounded-lg p-2.5 bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--warning)]"></div>
+        </section>
+
+        <!-- Main Target Stage Card -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <!-- View Mode Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)] bg-[var(--card)]">
+            <div class="grid grid-cols-4 sm:inline-flex w-full sm:w-auto items-center gap-1" role="group" aria-label="Inspection View">
+              <button data-view="overlay" data-active="true" class="view-pill px-2 sm:px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] transition whitespace-nowrap text-center">
+                Markers
+              </button>
+              <button data-view="blink" data-active="false" class="view-pill px-2 sm:px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition whitespace-nowrap text-center">
+                Blink
+              </button>
+              <button data-view="wipe" data-active="false" class="view-pill px-2 sm:px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition whitespace-nowrap text-center">
+                Wipe
+              </button>
+              <button data-view="heatmap" data-active="false" class="view-pill px-2 sm:px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition whitespace-nowrap text-center">
+                Heatmap
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2 text-xs">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-[var(--muted-foreground)]">
+                <input id="chkShowMPI" type="checkbox" checked class="accent-[var(--primary)]" />
+                Group &amp; MPI
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-[var(--muted-foreground)]">
+                <input id="chkEditMarkers" type="checkbox" class="accent-[var(--primary)]" />
+                Edit Hits
+              </label>
+            </div>
+          </div>
+
+          <!-- Canvas Viewport -->
+          <div id="canvasContainer" class="canvas-stage w-full flex justify-center items-center bg-[var(--background)] p-2 sm:p-3">
+            <div class="relative w-full max-w-[540px] mx-auto">
+              <canvas id="mainCanvas" width="540" height="680"
+                class="w-full h-auto block rounded-lg border border-[var(--border)] cursor-crosshair"></canvas>
+
+              <!-- Wipe Slider Overlay (visible only in wipe mode) -->
+              <div id="wipeControlWrap" class="hidden mt-2 flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
+                <span class="font-mono shrink-0">BEFORE</span>
+                <input id="sliderWipe" type="range" min="0" max="100" value="50" class="w-full" />
+                <span class="font-mono shrink-0">AFTER</span>
+              </div>
+
+              <!-- Blink Indicator Bar (visible only in blink mode) -->
+              <div id="blinkControlWrap" class="hidden mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+                <div class="flex items-center gap-2">
+                  <span id="blinkPhaseBadge" class="font-mono font-semibold px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">AFTER</span>
+                  <button id="btnBlinkPause" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--foreground)]">Pause</button>
+                </div>
+                <label class="inline-flex items-center gap-2">
+                  Blink Speed
+                  <input id="sliderBlinkHz" type="range" min="1" max="5" step="0.5" value="2.5" class="w-24" />
+                  <span id="readoutBlinkHz" class="font-mono tabular-nums text-[var(--foreground)]">2.5 Hz</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Viewport Footer Readout -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+            <span id="canvasHint">Tap target to fire a simulated shot • Enable "Edit Hits" to dismiss false positives or add manual hits.</span>
+            <span id="alignReadout" class="font-mono tabular-nums text-[var(--foreground)]">Align: 0.0px, 0.0px, 0.0°</span>
+          </div>
+        </section>
+
+        <!-- Hidden video element for Live Camera -->
+        <video id="liveVideo" autoplay playsinline muted class="hidden"></video>
+      </main>
+
+      <!-- Right / Secondary Column: Session Controls, History & Tuning -->
+      <aside class="lg:col-span-4 space-y-3 min-w-0">
+
+        <!-- Current Shooting Session (Between Reloads) -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+          <!-- Inspected History Banner (shown when soloing a past session) -->
+          <div id="inspectedBanner" class="hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--primary)] text-xs">
+            <span id="inspectedBannerText" class="font-medium truncate">Inspecting Reload 1</span>
+            <button id="btnExitInspect" class="text-[var(--link)] hover:underline font-semibold shrink-0">Back to Active</button>
+          </div>
+
+          <!-- Session Name & Reload Cap -->
+          <div class="flex items-center gap-2">
+            <input id="inputSessionName" type="text" value="Reload 1" maxlength="28" aria-label="Current session name"
+              class="flex-1 min-w-0 bg-[var(--background)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+            <select id="selectReloadCap" aria-label="Rounds per reload"
+              class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-xs font-mono text-[var(--foreground)] shrink-0">
+              <option value="0">No cap</option>
+              <option value="5">5 rds</option>
+              <option value="8">8 rds</option>
+              <option value="10" selected>10 rds</option>
+              <option value="12">12 rds</option>
+              <option value="15">15 rds</option>
+              <option value="17">17 rds</option>
+            </select>
+          </div>
+
+          <!-- Round Progress Bar (shown when a reload cap is set) -->
+          <div id="reloadProgressWrap" class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span id="reloadProgressLabel" class="text-[var(--muted-foreground)] font-mono tabular-nums">0 / 10 rds this reload</span>
+              <span id="procTimeReadout" class="font-mono tabular-nums text-[var(--muted-foreground)]">— ms</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+              <div id="reloadProgressBar" class="h-full rounded-full transition-all duration-200" style="width: 0%; background-color: #ef4444;"></div>
+            </div>
+          </div>
+
+          <!-- Customizable Marker Style (Default: Red X) -->
+          <div class="rounded-lg bg-[var(--background)] border border-[var(--border)] p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">Session Marker</span>
+              <div class="inline-flex items-center gap-1" role="group" aria-label="Marker Shape">
+                <button data-shape="x" data-active="true" title="X Mark" class="shape-btn px-2 py-0.5 rounded text-xs font-mono border border-[var(--border)] transition">✕</button>
+                <button data-shape="ring" data-active="false" title="Circle Ring" class="shape-btn px-2 py-0.5 rounded text-xs font-mono border border-[var(--border)] text-[var(--muted-foreground)] transition">○</button>
+                <button data-shape="plus" data-active="false" title="Crosshair" class="shape-btn px-2 py-0.5 rounded text-xs font-mono border border-[var(--border)] text-[var(--muted-foreground)] transition">＋</button>
+                <button data-shape="diamond" data-active="false" title="Diamond" class="shape-btn px-2 py-0.5 rounded text-xs font-mono border border-[var(--border)] text-[var(--muted-foreground)] transition">◇</button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="colorSwatchBar" class="inline-flex items-center gap-1.5" role="group" aria-label="Marker Color"></div>
+              <div class="flex items-center gap-2.5 text-xs text-[var(--muted-foreground)]">
+                <label class="inline-flex items-center gap-1 cursor-pointer">
+                  <input id="chkShowNumbers" type="checkbox" checked class="accent-[var(--primary)]" />
+                  #s
+                </label>
+                <label class="inline-flex items-center gap-1 cursor-pointer" title="Automatically pick a new color after each reload">
+                  <input id="chkAutoCycleColor" type="checkbox" checked class="accent-[var(--primary)]" />
+                  Auto-color
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Metrics Grid -->
+          <div class="grid grid-cols-2 gap-2">
+            <div class="rounded-lg bg-[var(--background)] border border-[var(--border)] p-2.5">
+              <div class="text-xs text-[var(--muted-foreground)]">Session Shots</div>
+              <div id="metricNewHits" class="text-xl font-bold font-mono tabular-nums mt-0.5">0</div>
+            </div>
+            <div class="rounded-lg bg-[var(--background)] border border-[var(--border)] p-2.5">
+              <div class="text-xs text-[var(--muted-foreground)]">Group Spread</div>
+              <div id="metricSpread" class="text-xl font-bold font-mono tabular-nums mt-0.5">—</div>
+            </div>
+            <div class="rounded-lg bg-[var(--background)] border border-[var(--border)] p-2.5">
+              <div class="text-xs text-[var(--muted-foreground)]">MPI Offset</div>
+              <div id="metricMPI" class="text-sm font-semibold font-mono tabular-nums mt-1">—</div>
+            </div>
+            <div class="rounded-lg bg-[var(--background)] border border-[var(--border)] p-2.5">
+              <div class="text-xs text-[var(--muted-foreground)]">All Reloads</div>
+              <div id="metricSessionHits" class="text-xl font-bold font-mono tabular-nums mt-0.5">0</div>
+            </div>
+          </div>
+
+          <!-- Per-Shot Log Within Active / Inspected Session -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+              <span id="shotListTitle">Shots in Session</span>
+              <span>Tap row to spotlight</span>
+            </div>
+            <div id="shotChipList" class="space-y-1 max-h-44 overflow-y-auto pr-0.5 text-xs">
+              <div class="text-[var(--muted-foreground)]">No shots recorded in this session yet.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Shooting Session History (Between Reloads) -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h2 class="text-sm font-semibold">Reload Session History</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Check boxes to layer past reloads, or tap to solo</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 text-xs">
+              <button id="btnExportSnapshot" class="text-[var(--link)] hover:underline font-medium">PNG</button>
+              <button id="btnExportJSON" class="text-[var(--link)] hover:underline font-medium">JSON</button>
+              <button id="btnClearHistory" class="text-[var(--muted-foreground)] hover:text-[var(--error)] font-medium">Clear</button>
+            </div>
+          </div>
+
+          <div id="historyList" class="space-y-2 text-xs">
+            <div class="text-[var(--muted-foreground)]">
+              Tap <strong>Reload / New Session</strong> between magazines to log each reload's shots and customize its markers.
+            </div>
+          </div>
+        </section>
+
+        <!-- CV Detection Tuning (collapsible on narrow screens) -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+          <button id="btnToggleTuning" class="w-full flex items-center justify-between text-left" aria-expanded="true">
+            <h2 class="text-sm font-semibold">Detection Tuning</h2>
+            <span id="tuningChevron" class="text-xs text-[var(--muted-foreground)]">Hide</span>
+          </button>
+
+          <div id="tuningBody" class="space-y-2.5 pt-1">
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <label for="sliderSensitivity" class="text-[var(--muted-foreground)]">Sensitivity</label>
+                <span id="readoutSensitivity" class="font-mono tabular-nums">64%</span>
+              </div>
+              <input id="sliderSensitivity" type="range" min="15" max="92" value="64" class="w-full" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <label for="sliderTolerance" class="text-[var(--muted-foreground)]">Edge Shift Tolerance (sway guard)</label>
+                <span id="readoutTolerance" class="font-mono tabular-nums">2 px</span>
+              </div>
+              <input id="sliderTolerance" type="range" min="0" max="4" step="1" value="2" class="w-full" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <label for="sliderMinHole" class="text-[var(--muted-foreground)]">Min Hole Area</label>
+                <span id="readoutMinHole" class="font-mono tabular-nums">16 px²</span>
+              </div>
+              <input id="sliderMinHole" type="range" min="6" max="80" step="2" value="16" class="w-full" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <label for="sliderTargetWidthIn" class="text-[var(--muted-foreground)]">Paper Target Width (for inches)</label>
+                <span id="readoutTargetWidthIn" class="font-mono tabular-nums">8.5"</span>
+              </div>
+              <input id="sliderTargetWidthIn" type="range" min="5" max="24" step="0.5" value="8.5" class="w-full" />
+            </div>
+
+            <div class="pt-1 border-t border-[var(--border)] flex flex-col gap-1.5 text-xs text-[var(--muted-foreground)]">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input id="chkAnyContrast" type="checkbox" class="accent-[var(--primary)]" />
+                Any-contrast mode (backlit / Shoot-N-C)
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input id="chkShowPriorMags" type="checkbox" checked class="accent-[var(--primary)]" />
+                Show visible past reloads on target
+              </label>
+            </div>
+          </div>
+        </section>
+
+      </aside>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // -------------------------------------------------------------------------
+    // Constants & App State
+    // -------------------------------------------------------------------------
+    const W = 540;
+    const H = 680;
+    const STORAGE_KEY = 'shotdiff_sessions_v1';
+    const MARKER_COLORS = [
+      { hex: '#ef4444', name: 'Red' },
+      { hex: '#06b6d4', name: 'Cyan' },
+      { hex: '#f59e0b', name: 'Amber' },
+      { hex: '#22c55e', name: 'Green' },
+      { hex: '#ec4899', name: 'Pink' },
+      { hex: '#ffffff', name: 'White' },
+    ];
+    const SHAPE_GLYPHS = { x: '✕', ring: '○', plus: '＋', diamond: '◇' };
+
+    const state = {
+      mode: 'simulator', // 'simulator' | 'photo' | 'live'
+      view: 'overlay',   // 'overlay' | 'blink' | 'wipe' | 'heatmap'
+      wipeRatio: 0.5,
+      blinkHz: 2.5,
+      blinkPaused: false,
+      blinkShowAfter: true,
+      showMPI: true,
+      showPriorMags: true,
+      editMarkers: false,
+
+      // Tuning
+      sensitivity: 64,
+      tolerance: 2,
+      minHoleArea: 16,
+      targetWidthIn: 8.5,
+      anyContrast: false,
+
+      // Customizable Reload Session State (Default: Red X!)
+      magIndex: 1,
+      sessionName: 'Reload 1',
+      sessionColor: '#ef4444',
+      sessionShape: 'x', // 'x' | 'ring' | 'plus' | 'diamond'
+      showShotNumbers: true,
+      autoCycleColor: true,
+      reloadCap: 10,
+      history: [], // { id, magIndex, name, color, shape, reloadCap, visible, shots: [{x,y,r,overlap,manual,zone}], spreadIn, mpiTxt, timestamp }
+      inspectedSessionId: null, // null = active session, or history item id
+      editingHistoryId: null,   // history item id currently expanded for customization
+      spotlightShotIdx: null,   // shot index highlighted from per-shot list
+
+      // Current active detections
+      detectedShots: [],     // [{ id, x, y, r, area, score, overlap, manual, dismissed }]
+      nextShotId: 1,
+      lastAlign: { dx: 0, dy: 0, deg: 0, scale: 1, method: 'auto', ms: 0 },
+
+      // Simulator state
+      simCaliber: '9',
+      simSway: true,
+      simLighting: true,
+      simOverlap: false,
+      simOldHoles: [],       // holes absorbed into baseline
+      simTrueNewHoles: [],   // holes fired since last baseline (ground truth)
+      simPendingTransform: { dx: 0, dy: 0, deg: 0, scale: 1, gain: 1, bias: 0 },
+
+      // Photo mode state
+      photoBeforeLoaded: false,
+      photoAfterLoaded: false,
+      pinAlignActive: false,
+      pinStage: 'before', // 'before' | 'after'
+      pinBeforePts: [],
+      pinAfterPts: [],
+
+      // Live camera state
+      liveStream: null,
+      liveActive: false,
+      liveHasBaseline: false,
+      liveAutoDetect: true,
+      liveMicAssist: false,
+      liveZoom: 1.0,
+      liveHardwareZoom: false,
+      liveWakeLock: null,
+      liveStableFrames: 0,
+      liveLastMotion: 0,
+      liveChecking: false,
+      liveAudioCtx: null,
+      liveMicTriggeredAt: 0,
+    };
+
+    // Offscreen Canvases for CV Pipeline
+    function createCanvas(w = W, h = H) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      return c;
+    }
+
+    const simPaperCanvas   = createCanvas(); // Clean printed target paper
+    const simTruthCanvas   = createCanvas(); // True target with all holes
+    const beforeCanvas     = createCanvas(); // Active baseline image (W x H)
+    const rawAfterCanvas   = createCanvas(); // Raw unaligned after image (W x H)
+    const alignedAfterCanvas = createCanvas(); // Warped after image in before coords (W x H)
+    const heatmapCanvas    = createCanvas(); // Visualized diff heatmap (W x H)
+    const livePrevCanvas   = createCanvas(135, 170); // For live motion/stability gating
+    let validMask          = new Uint8Array(W * H).fill(1); // 1 where alignedAfter is in-bounds
+
+    // DOM Elements
+    const mainCanvas = document.getElementById('mainCanvas');
+    const mainCtx = mainCanvas.getContext('2d');
+    const liveVideo = document.getElementById('liveVideo');
+
+    const el = {
+      statusDotMobile: document.getElementById('statusDotMobile'),
+      statusTextMobile: document.getElementById('statusTextMobile'),
+      statusDotDesktop: document.getElementById('statusDotDesktop'),
+      statusTextDesktop: document.getElementById('statusTextDesktop'),
+      alignReadout: document.getElementById('alignReadout'),
+      canvasHint: document.getElementById('canvasHint'),
+      inputSessionName: document.getElementById('inputSessionName'),
+      selectReloadCap: document.getElementById('selectReloadCap'),
+      reloadProgressWrap: document.getElementById('reloadProgressWrap'),
+      reloadProgressLabel: document.getElementById('reloadProgressLabel'),
+      reloadProgressBar: document.getElementById('reloadProgressBar'),
+      colorSwatchBar: document.getElementById('colorSwatchBar'),
+      inspectedBanner: document.getElementById('inspectedBanner'),
+      inspectedBannerText: document.getElementById('inspectedBannerText'),
+      shotListTitle: document.getElementById('shotListTitle'),
+      procTimeReadout: document.getElementById('procTimeReadout'),
+      metricNewHits: document.getElementById('metricNewHits'),
+      metricSpread: document.getElementById('metricSpread'),
+      metricMPI: document.getElementById('metricMPI'),
+      metricSessionHits: document.getElementById('metricSessionHits'),
+      shotChipList: document.getElementById('shotChipList'),
+      historyList: document.getElementById('historyList'),
+      wipeControlWrap: document.getElementById('wipeControlWrap'),
+      blinkControlWrap: document.getElementById('blinkControlWrap'),
+      blinkPhaseBadge: document.getElementById('blinkPhaseBadge'),
+      btnBlinkPause: document.getElementById('btnBlinkPause'),
+      photoStatusLine: document.getElementById('photoStatusLine'),
+      photoPinHelper: document.getElementById('photoPinHelper'),
+      photoPinPrompt: document.getElementById('photoPinPrompt'),
+      btnPhotoAutoAlign: document.getElementById('btnPhotoAutoAlign'),
+      btnPhotoPinAlign: document.getElementById('btnPhotoPinAlign'),
+      btnPhotoPromoteBaseline: document.getElementById('btnPhotoPromoteBaseline'),
+      liveStabilityBadge: document.getElementById('liveStabilityBadge'),
+      liveCameraError: document.getElementById('liveCameraError'),
+      btnToggleCamera: document.getElementById('btnToggleCamera'),
+      btnLiveBaseline: document.getElementById('btnLiveBaseline'),
+      btnLiveCheckNow: document.getElementById('btnLiveCheckNow'),
+      btnLiveNextMag: document.getElementById('btnLiveNextMag'),
+    };
+
+    // -------------------------------------------------------------------------
+    // Utility Helpers
+    // -------------------------------------------------------------------------
+    function setStatus(text, tone = 'success') {
+      const colorVar = tone === 'warning' ? 'var(--warning)' : tone === 'error' ? 'var(--error)' : 'var(--success)';
+      el.statusTextMobile.textContent = text;
+      el.statusTextDesktop.textContent = text;
+      el.statusDotMobile.style.backgroundColor = colorVar;
+      el.statusDotDesktop.style.backgroundColor = colorVar;
+    }
+
+    function currentMagColor() {
+      return state.sessionColor || '#ef4444';
+    }
+
+    function nextCycledColor(currentHex) {
+      const idx = MARKER_COLORS.findIndex(c => c.hex.toLowerCase() === String(currentHex).toLowerCase());
+      return MARKER_COLORS[(idx + 1) % MARKER_COLORS.length].hex;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function classifyShotZone(x, y) {
+      const cx = W / 2;
+      const cy = H * 0.50;
+      const d = Math.hypot(x - cx, y - cy);
+      if (d <= 21) return 'X';
+      if (d <= 46) return '10';
+      if (d <= 78) return '9';
+      if (d <= 112) return '8';
+      if (d <= 148) return '7';
+      if (d <= 185) return '6';
+      if (d <= 225) return '5';
+      return 'Out';
+    }
+
+    function formatShotOffset(x, y) {
+      const pxPerIn = W / state.targetWidthIn;
+      const dxIn = (x - W / 2) / pxPerIn;
+      const dyIn = (H * 0.50 - y) / pxPerIn;
+      const hl = dyIn >= 0 ? `${dyIn.toFixed(1)}"Hi` : `${Math.abs(dyIn).toFixed(1)}"Lo`;
+      const lr = dxIn >= 0 ? `${dxIn.toFixed(1)}"R` : `${Math.abs(dxIn).toFixed(1)}"L`;
+      return `${hl} ${lr}`;
+    }
+
+    function saveSessionHistory() {
+      try {
+        const payload = {
+          magIndex: state.magIndex,
+          sessionName: state.sessionName,
+          sessionColor: state.sessionColor,
+          sessionShape: state.sessionShape,
+          showShotNumbers: state.showShotNumbers,
+          autoCycleColor: state.autoCycleColor,
+          reloadCap: state.reloadCap,
+          history: state.history,
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch {
+        // Ignore storage quota or sandbox restrictions
+      }
+    }
+
+    function loadSessionHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (Array.isArray(data.history)) state.history = data.history;
+        if (typeof data.magIndex === 'number' && data.magIndex >= 1) state.magIndex = data.magIndex;
+        if (typeof data.sessionName === 'string' && data.sessionName.trim()) state.sessionName = data.sessionName;
+        if (typeof data.sessionColor === 'string') state.sessionColor = data.sessionColor;
+        if (['x', 'ring', 'plus', 'diamond'].includes(data.sessionShape)) state.sessionShape = data.sessionShape;
+        if (typeof data.showShotNumbers === 'boolean') state.showShotNumbers = data.showShotNumbers;
+        if (typeof data.autoCycleColor === 'boolean') state.autoCycleColor = data.autoCycleColor;
+        if (typeof data.reloadCap === 'number') state.reloadCap = data.reloadCap;
+      } catch {
+        // Ignore malformed or restricted storage
+      }
+    }
+
+    function activeShots() {
+      return state.detectedShots.filter(s => !s.dismissed);
+    }
+
+    function randn() {
+      let u = 0, v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : v > hi ? hi : v;
+    }
+
+    function getThemeColors() {
+      const cs = getComputedStyle(document.documentElement);
+      return {
+        bg: cs.getPropertyValue('--background').trim() || '#111111',
+        fg: cs.getPropertyValue('--foreground').trim() || '#f5f5f5',
+        muted: cs.getPropertyValue('--muted-foreground').trim() || '#999999',
+        border: cs.getPropertyValue('--border').trim() || '#333333',
+        primary: cs.getPropertyValue('--primary').trim() || '#3b82f6',
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // Realistic Paper Target & Bullet Hole Renderer (Simulator)
+    // -------------------------------------------------------------------------
+    function renderCleanPaperTarget(canvas) {
+      const ctx = canvas.getContext('2d');
+      // Subtle off-white range target cardstock
+      ctx.fillStyle = '#e7dfd0';
+      ctx.fillRect(0, 0, W, H);
+
+      // Paper fiber grain
+      const img = ctx.getImageData(0, 0, W, H);
+      const d = img.data;
+      let seed = 1337;
+      for (let i = 0; i < d.length; i += 4) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const n = ((seed >>> 24) - 128) * 0.055;
+        d[i]     = clamp(d[i] + n, 0, 255);
+        d[i + 1] = clamp(d[i + 1] + n, 0, 255);
+        d[i + 2] = clamp(d[i + 2] + n * 0.9, 0, 255);
+      }
+      ctx.putImageData(img, 0, 0);
+
+      // Subtle paper border & staple marks
+      ctx.strokeStyle = 'rgba(70,62,52,0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(18, 18, W - 36, H - 36);
+
+      // Corner alignment fiducial ticks (like standard range targets)
+      ctx.fillStyle = '#3b3732';
+      [[34, 34], [W - 34, 34], [34, H - 34], [W - 34, H - 34]].forEach(([x, y]) => {
+        ctx.fillRect(x - 8, y - 1.5, 16, 3);
+        ctx.fillRect(x - 1.5, y - 8, 3, 16);
+      });
+
+      const cx = W / 2;
+      const cy = H * 0.50;
+
+      // B-8 style scoring rings
+      const rings = [
+        { r: 225, label: '5', fill: null, stroke: '#3a352f' },
+        { r: 185, label: '6', fill: null, stroke: '#3a352f' },
+        { r: 148, label: '7', fill: null, stroke: '#3a352f' },
+        { r: 112, label: '8', fill: '#33363c', stroke: '#33363c' }, // Matte charcoal black bullseye
+        { r: 78,  label: '9', fill: null, stroke: '#cfc7b7' },
+        { r: 46,  label: '10', fill: null, stroke: '#cfc7b7' },
+        { r: 21,  label: 'X', fill: null, stroke: '#cfc7b7' },
+      ];
+
+      rings.forEach(ring => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, ring.r, 0, Math.PI * 2);
+        if (ring.fill) {
+          ctx.fillStyle = ring.fill;
+          ctx.fill();
+        }
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = ring.stroke;
+        ctx.stroke();
+      });
+
+      // Ring numbers
+      ctx.font = '600 13px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      rings.forEach((ring, i) => {
+        if (ring.label === 'X') {
+          ctx.fillStyle = '#d5cdbd';
+          ctx.fillText('X', cx, cy);
+          return;
+        }
+        const prevR = i < rings.length - 1 ? rings[i + 1].r : 0;
+        const midR = (ring.r + prevR) / 2;
+        ctx.fillStyle = ring.r <= 112 ? '#c5beae' : '#4a443c';
+        ctx.fillText(ring.label, cx, cy - midR);
+        ctx.fillText(ring.label, cx, cy + midR);
+        ctx.fillText(ring.label, cx - midR, cy);
+        ctx.fillText(ring.label, cx + midR, cy);
+      });
+
+      // Header text printed on target
+      ctx.fillStyle = '#4e473e';
+      ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('B-8 REPAIR CENTER  •  7 FT PRACTICE TARGET', cx, 44);
+      ctx.font = '500 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillText('8.5" × 11" STANDARD', cx, H - 36);
+    }
+
+    function caliberRadiusPx(cal) {
+      // On 8.5" wide canvas (540px) => ~63.5 px/inch
+      // .22 LR = 0.22" => r~7px; 9mm = 0.355" => r~10.5px; .45 ACP = 0.45" => r~13.5px
+      if (cal === '22') return 6.2;
+      if (cal === '45') return 12.2;
+      return 9.2;
+    }
+
+    function drawBulletHole(ctx, hole) {
+      const { x, y, r, seed } = hole;
+      // Deterministic jagged polygon for torn paper hole
+      let s = seed >>> 0;
+      const nextRand = () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return (s >>> 0) / 4294967296;
+      };
+
+      // Subtle grease / lead ring outside tear
+      const grad = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 1.65);
+      grad.addColorStop(0, 'rgba(20, 18, 16, 0.55)');
+      grad.addColorStop(0.65, 'rgba(42, 38, 34, 0.22)');
+      grad.addColorStop(1, 'rgba(42, 38, 34, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 1.65, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny bright torn-paper fibers on edge (makes holes inside black bullseye realistic too)
+      const pts = [];
+      const verts = 14;
+      for (let i = 0; i < verts; i++) {
+        const a = (i / verts) * Math.PI * 2;
+        const jitter = 0.80 + nextRand() * 0.38;
+        pts.push([x + Math.cos(a) * r * jitter, y + Math.sin(a) * r * jitter]);
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = '#090a0d';
+      ctx.fill();
+
+      // Slight radial tear notches
+      ctx.strokeStyle = '#17181d';
+      ctx.lineWidth = 1.2;
+      for (let t = 0; t < 3; t++) {
+        const a = nextRand() * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7);
+        ctx.lineTo(x + Math.cos(a) * r * 1.28, y + Math.sin(a) * r * 1.28);
+        ctx.stroke();
+      }
+    }
+
+    function renderSimTruth() {
+      const ctx = simTruthCanvas.getContext('2d');
+      ctx.drawImage(simPaperCanvas, 0, 0);
+      for (const h of state.simOldHoles) drawBulletHole(ctx, h);
+      for (const h of state.simTrueNewHoles) drawBulletHole(ctx, h);
+    }
+
+    function captureSimulatedCameraFrame(targetCanvas, destCanvas, applyDrift) {
+      const ctx = destCanvas.getContext('2d');
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(0, 0, W, H);
+
+      let dx = 0, dy = 0, deg = 0, scale = 1, gain = 1, bias = 0;
+      if (applyDrift && state.simSway) {
+        dx = (Math.random() - 0.5) * 18;    // ±9 px sway
+        dy = (Math.random() - 0.5) * 18;
+        deg = (Math.random() - 0.5) * 3.4;  // ±1.7 deg tilt
+        scale = 1 + (Math.random() - 0.5) * 0.028;
+      }
+      if (applyDrift && state.simLighting) {
+        gain = 0.93 + Math.random() * 0.14; // ±7% contrast/exposure shift
+        bias = (Math.random() - 0.5) * 16;  // ±8 brightness shift
+      }
+
+      ctx.save();
+      ctx.translate(W / 2 + dx, H / 2 + dy);
+      ctx.rotate((deg * Math.PI) / 180);
+      ctx.scale(scale, scale);
+      ctx.drawImage(targetCanvas, -W / 2, -H / 2);
+      ctx.restore();
+
+      // Add subtle phone camera sensor noise & lighting shift
+      const img = ctx.getImageData(0, 0, W, H);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const noise = (Math.random() - 0.5) * 5.5;
+        d[i]     = clamp(d[i] * gain + bias + noise, 0, 255);
+        d[i + 1] = clamp(d[i + 1] * gain + bias + noise, 0, 255);
+        d[i + 2] = clamp(d[i + 2] * gain + bias + noise, 0, 255);
+      }
+      ctx.putImageData(img, 0, 0);
+      return { dx, dy, deg, scale, gain, bias };
+    }
+
+    function initSimulatorTarget(resetHistory = false) {
+      renderCleanPaperTarget(simPaperCanvas);
+      state.simOldHoles = [];
+      state.simTrueNewHoles = [];
+      if (resetHistory) {
+        state.history = [];
+        state.magIndex = 1;
+        state.sessionName = 'Reload 1';
+        state.sessionColor = '#ef4444';
+        saveSessionHistory();
+      }
+      state.inspectedSessionId = null;
+      state.spotlightShotIdx = null;
+      state.detectedShots = [];
+
+      // Seed 38 pre-existing bullet holes (chewed-up range target!)
+      const cx = W / 2;
+      const cy = H * 0.50;
+      for (let i = 0; i < 38; i++) {
+        // Cluster mostly around center & slightly low-left like typical range sessions
+        const isFlyer = i % 7 === 0;
+        const spread = isFlyer ? 115 : 58;
+        const x = clamp(cx - 10 + randn() * spread, 56, W - 56);
+        const y = clamp(cy + 8 + randn() * spread, 72, H - 72);
+        const r = caliberRadiusPx(i % 5 === 0 ? '22' : '9') * (0.9 + Math.random() * 0.22);
+        state.simOldHoles.push({ x, y, r, seed: (Math.random() * 1e9) | 0 });
+      }
+
+      renderSimTruth();
+      // Baseline capture (zero drift, clean reference)
+      captureSimulatedCameraFrame(simTruthCanvas, beforeCanvas, false);
+      rawAfterCanvas.getContext('2d').drawImage(beforeCanvas, 0, 0);
+      alignedAfterCanvas.getContext('2d').drawImage(beforeCanvas, 0, 0);
+      validMask.fill(1);
+      state.lastAlign = { dx: 0, dy: 0, deg: 0, scale: 1, method: 'baseline', ms: 0 };
+
+      updateAllUI();
+      setStatus('Baseline locked (38 old holes)', 'success');
+    }
+
+    function fireSimulatedShots(coordsList) {
+      const rBase = caliberRadiusPx(state.simCaliber);
+      for (const pt of coordsList) {
+        state.simTrueNewHoles.push({
+          x: clamp(pt.x, 38, W - 38),
+          y: clamp(pt.y, 48, H - 48),
+          r: rBase * (0.94 + Math.random() * 0.14),
+          seed: (Math.random() * 1e9) | 0,
+        });
+      }
+      renderSimTruth();
+      captureSimulatedCameraFrame(simTruthCanvas, rawAfterCanvas, true);
+      state.inspectedSessionId = null;
+      state.spotlightShotIdx = null;
+      runFullAlignmentAndDetection();
+    }
+
+    function generateSimShotCoord() {
+      const cx = W / 2;
+      const cy = H * 0.50;
+      if (state.simOverlap && state.simOldHoles.length > 0) {
+        // Intentionally land on the edge of an existing hole!
+        const ref = state.simOldHoles[(Math.random() * state.simOldHoles.length) | 0];
+        const ang = Math.random() * Math.PI * 2;
+        const dist = ref.r * (0.95 + Math.random() * 0.55);
+        return { x: ref.x + Math.cos(ang) * dist, y: ref.y + Math.sin(ang) * dist };
+      }
+      return {
+        x: clamp(cx + randn() * 68, 52, W - 52),
+        y: clamp(cy + randn() * 68, 66, H - 66),
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Computer Vision Engine: Coarse-to-Fine Edge Alignment
+    // -------------------------------------------------------------------------
+    function toGrayscaleDownsampled(srcCanvas, scaleDiv) {
+      const dw = Math.round(W / scaleDiv);
+      const dh = Math.round(H / scaleDiv);
+      const tmp = createCanvas(dw, dh);
+      const ctx = tmp.getContext('2d');
+      ctx.drawImage(srcCanvas, 0, 0, dw, dh);
+      const data = ctx.getImageData(0, 0, dw, dh).data;
+      const gray = new Float32Array(dw * dh);
+      for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+        gray[j] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      }
+      return { gray, w: dw, h: dh };
+    }
+
+    function computeEdgeMap(gray, w, h) {
+      const edge = new Float32Array(w * h);
+      for (let y = 1; y < h - 1; y++) {
+        const row = y * w;
+        for (let x = 1; x < w - 1; x++) {
+          const gx =
+            -gray[row - w + x - 1] + gray[row - w + x + 1]
+            - 2 * gray[row + x - 1] + 2 * gray[row + x + 1]
+            - gray[row + w + x - 1] + gray[row + w + x + 1];
+          const gy =
+            -gray[row - w + x - 1] - 2 * gray[row - w + x] - gray[row - w + x + 1]
+            + gray[row + w + x - 1] + 2 * gray[row + w + x] + gray[row + w + x + 1];
+          edge[row + x] = Math.hypot(gx, gy);
+        }
+      }
+      return edge;
+    }
+
+    function blurFloat3x3(src, w, h) {
+      const out = new Float32Array(w * h);
+      for (let y = 1; y < h - 1; y++) {
+        const row = y * w;
+        for (let x = 1; x < w - 1; x++) {
+          out[row + x] = (
+            src[row - w + x - 1] + 2 * src[row - w + x] + src[row - w + x + 1] +
+            2 * src[row + x - 1] + 4 * src[row + x]     + 2 * src[row + x + 1] +
+            src[row + w + x - 1] + 2 * src[row + w + x] + src[row + w + x + 1]
+          ) * 0.0625;
+        }
+      }
+      return out;
+    }
+
+    function extractStrongEdgePoints(edge, w, h, maxPts) {
+      // Keep 4% border inset so outer target corners/fiducials anchor rotation & scale tightly
+      const marginX = Math.max(2, Math.floor(w * 0.04));
+      const marginY = Math.max(2, Math.floor(h * 0.04));
+      const candidates = [];
+      let sum = 0, count = 0;
+      for (let y = marginY; y < h - marginY; y++) {
+        const row = y * w;
+        for (let x = marginX; x < w - marginX; x++) {
+          const v = edge[row + x];
+          if (v > 22) {
+            sum += v;
+            count++;
+          }
+        }
+      }
+      const thresh = count > 0 ? (sum / count) * 1.05 : 30;
+      for (let y = marginY; y < h - marginY; y++) {
+        const row = y * w;
+        for (let x = marginX; x < w - marginX; x++) {
+          const v = edge[row + x];
+          if (v >= thresh) candidates.push({ x, y, v });
+        }
+      }
+      // Uniformly stride-sample if too many points
+      if (candidates.length <= maxPts) return candidates;
+      const step = candidates.length / maxPts;
+      const out = [];
+      for (let i = 0; i < maxPts; i++) {
+        out.push(candidates[Math.floor(i * step)]);
+      }
+      return out;
+    }
+
+    function scoreTransform(ptsB, edgeA, w, h, dx, dy, rad, scale) {
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const cos = Math.cos(rad) * scale;
+      const sin = Math.sin(rad) * scale;
+      let score = 0;
+      let used = 0;
+      for (let i = 0; i < ptsB.length; i++) {
+        const p = ptsB[i];
+        const rx = p.x - cx;
+        const ry = p.y - cy;
+        // Map Before point -> After coordinate
+        const ax = cx + rx * cos - ry * sin + dx;
+        const ay = cy + rx * sin + ry * cos + dy;
+        const ix = Math.floor(ax);
+        const iy = Math.floor(ay);
+        if (ix >= 1 && ix < w - 2 && iy >= 1 && iy < h - 2) {
+          const fx = ax - ix;
+          const fy = ay - iy;
+          const idx = iy * w + ix;
+          const val =
+            (1 - fx) * (1 - fy) * edgeA[idx] +
+            fx * (1 - fy) * edgeA[idx + 1] +
+            (1 - fx) * fy * edgeA[idx + w] +
+            fx * fy * edgeA[idx + w + 1];
+          score += Math.min(p.v, 220) * Math.min(val, 220);
+          used++;
+        }
+      }
+      return used > ptsB.length * 0.5 ? score / used : -1;
+    }
+
+    function autoAlignImages(bCanvas, aCanvas) {
+      // Stage 0: Coarse 1/8 scale to lock translation (recovers up to ±64px shift)
+      const s8B = toGrayscaleDownsampled(bCanvas, 8);
+      const s8A = toGrayscaleDownsampled(aCanvas, 8);
+      const e8B = computeEdgeMap(s8B.gray, s8B.w, s8B.h);
+      const e8A = blurFloat3x3(computeEdgeMap(s8A.gray, s8A.w, s8A.h), s8A.w, s8A.h);
+      const pts8 = extractStrongEdgePoints(e8B, s8B.w, s8B.h, 360);
+
+      let best0 = { dx: 0, dy: 0, deg: 0, score: -1 };
+      for (const deg of [-4, 0, 4]) {
+        const rad = (deg * Math.PI) / 180;
+        for (let dy = -8; dy <= 8; dy += 1) {
+          for (let dx = -8; dx <= 8; dx += 1) {
+            const sc = scoreTransform(pts8, e8A, s8A.w, s8A.h, dx, dy, rad, 1);
+            if (sc > best0.score) best0 = { dx, dy, deg, score: sc };
+          }
+        }
+      }
+
+      // Stage 1: 1/4 scale — full rotation sweep [-6°..+6°] + local translation + scale check
+      // (Essential on circular targets where outer fiducials/old holes break rotational symmetry)
+      const curDx4 = best0.dx * 2;
+      const curDy4 = best0.dy * 2;
+      const s4B = toGrayscaleDownsampled(bCanvas, 4);
+      const s4A = toGrayscaleDownsampled(aCanvas, 4);
+      const e4B = computeEdgeMap(s4B.gray, s4B.w, s4B.h);
+      const e4A = blurFloat3x3(computeEdgeMap(s4A.gray, s4A.w, s4A.h), s4A.w, s4A.h);
+      const pts4 = extractStrongEdgePoints(e4B, s4B.w, s4B.h, 800);
+
+      let best4 = { dx: curDx4, dy: curDy4, deg: 0, scale: 1, score: -1 };
+      for (let deg = -6; deg <= 6; deg += 1) {
+        const rad = (deg * Math.PI) / 180;
+        for (let ddy = -3; ddy <= 3; ddy += 1) {
+          for (let ddx = -3; ddx <= 3; ddx += 1) {
+            const sc = scoreTransform(pts4, e4A, s4A.w, s4A.h, curDx4 + ddx, curDy4 + ddy, rad, 1);
+            if (sc > best4.score) {
+              best4 = { dx: curDx4 + ddx, dy: curDy4 + ddy, deg, scale: 1, score: sc };
+            }
+          }
+        }
+      }
+
+      // Quick fine angle & scale check at 1/4 res
+      let best4Ref = { ...best4 };
+      for (const scCand of [0.97, 0.985, 1.0, 1.015, 1.03]) {
+        for (let dDeg = -0.8; dDeg <= 0.8; dDeg += 0.4) {
+          const deg = best4.deg + dDeg;
+          const sc = scoreTransform(pts4, e4A, s4A.w, s4A.h, best4.dx, best4.dy, (deg * Math.PI) / 180, scCand);
+          if (sc > best4Ref.score) {
+            best4Ref = { dx: best4.dx, dy: best4.dy, deg, scale: scCand, score: sc };
+          }
+        }
+      }
+
+      // Stage 2: Fine 1/2 scale (wide blur basin first, then razor-sharp lock)
+      const s2B = toGrayscaleDownsampled(bCanvas, 2);
+      const s2A = toGrayscaleDownsampled(aCanvas, 2);
+      const e2B = computeEdgeMap(s2B.gray, s2B.w, s2B.h);
+      const e2ASharp = blurFloat3x3(computeEdgeMap(s2A.gray, s2A.w, s2A.h), s2A.w, s2A.h);
+      const e2AWide = blurFloat3x3(e2ASharp, s2A.w, s2A.h);
+      const pts2 = extractStrongEdgePoints(e2B, s2B.w, s2B.h, 1200);
+
+      let f = { dx: best4Ref.dx * 2, dy: best4Ref.dy * 2, deg: best4Ref.deg, scale: best4Ref.scale };
+
+      const stages = [
+        { map: e2AWide,  dxy: 1.0,  ddeg: 0.35, ds: 0.010 },
+        { map: e2ASharp, dxy: 0.4,  ddeg: 0.14, ds: 0.004 },
+        { map: e2ASharp, dxy: 0.12, ddeg: 0.05, ds: 0.0015 },
+      ];
+
+      for (const st of stages) {
+        let fScore = scoreTransform(pts2, st.map, s2A.w, s2A.h, f.dx, f.dy, (f.deg * Math.PI) / 180, f.scale);
+        for (let iter = 0; iter < 5; iter++) {
+          let improved = false;
+          const trials = [
+            { dx: f.dx + st.dxy, dy: f.dy, deg: f.deg, scale: f.scale },
+            { dx: f.dx - st.dxy, dy: f.dy, deg: f.deg, scale: f.scale },
+            { dx: f.dx, dy: f.dy + st.dxy, deg: f.deg, scale: f.scale },
+            { dx: f.dx, dy: f.dy - st.dxy, deg: f.deg, scale: f.scale },
+            { dx: f.dx, dy: f.dy, deg: f.deg + st.ddeg, scale: f.scale },
+            { dx: f.dx, dy: f.dy, deg: f.deg - st.ddeg, scale: f.scale },
+            { dx: f.dx, dy: f.dy, deg: f.deg, scale: clamp(f.scale + st.ds, 0.90, 1.10) },
+            { dx: f.dx, dy: f.dy, deg: f.deg, scale: clamp(f.scale - st.ds, 0.90, 1.10) },
+          ];
+          for (const t of trials) {
+            const sc = scoreTransform(pts2, st.map, s2A.w, s2A.h, t.dx, t.dy, (t.deg * Math.PI) / 180, t.scale);
+            if (sc > fScore) {
+              f = t;
+              fScore = sc;
+              improved = true;
+            }
+          }
+          if (!improved) break;
+        }
+      }
+
+      // Scale dx/dy back to full resolution (W x H)
+      return {
+        dx: f.dx * 2,
+        dy: f.dy * 2,
+        deg: f.deg,
+        scale: f.scale,
+      };
+    }
+
+    function applyRigidWarpToAlignedAfter(transform) {
+      // transform maps Before -> After: A = R(deg)*scale*(B - C) + C + (dx, dy)
+      // Therefore to draw After into Before space, apply inverse transform!
+      const ctx = alignedAfterCanvas.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      const rad = (transform.deg * Math.PI) / 180;
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(1 / transform.scale, 1 / transform.scale);
+      ctx.rotate(-rad);
+      ctx.translate(-W / 2 - transform.dx, -H / 2 - transform.dy);
+      ctx.drawImage(rawAfterCanvas, 0, 0);
+      ctx.restore();
+
+      // Compute valid pixel mask (exclude out-of-bounds edges with 8px inset)
+      const cos = Math.cos(rad) * transform.scale;
+      const sin = Math.sin(rad) * transform.scale;
+      const cx = W * 0.5;
+      const cy = H * 0.5;
+      const margin = 8;
+      for (let y = 0; y < H; y++) {
+        const ry = y - cy;
+        const row = y * W;
+        for (let x = 0; x < W; x++) {
+          const rx = x - cx;
+          const ax = cx + rx * cos - ry * sin + transform.dx;
+          const ay = cy + rx * sin + ry * cos + transform.dy;
+          validMask[row + x] =
+            ax >= margin && ax < W - margin && ay >= margin && ay < H - margin ? 1 : 0;
+        }
+      }
+    }
+
+    // 3-Pin Affine Solver (maps After pts -> Before pts)
+    function solveAffine3Pts(srcPts, dstPts) {
+      // Solve M * [sx, sy, 1]^T = [dx, dy]^T
+      const [s0, s1, s2] = srcPts;
+      const [d0, d1, d2] = dstPts;
+      const det =
+        s0.x * (s1.y - s2.y) -
+        s0.y * (s1.x - s2.x) +
+        (s1.x * s2.y - s2.x * s1.y);
+      if (Math.abs(det) < 1e-4) return null;
+
+      function solveAxis(v0, v1, v2) {
+        const a = (v0 * (s1.y - s2.y) - s0.y * (v1 - v2) + (v1 * s2.y - v2 * s1.y)) / det;
+        const b = (s0.x * (v1 - v2) - v0 * (s1.x - s2.x) + (s1.x * v2 - s2.x * v1)) / det;
+        const c = (s0.x * (s1.y * v2 - s2.y * v1) - s0.y * (s1.x * v2 - s2.x * v1) + v0 * (s1.x * s2.y - s2.x * s1.y)) / det;
+        return [a, b, c];
+      }
+
+      const [a, c, e] = solveAxis(d0.x, d1.x, d2.x);
+      const [b, d, f] = solveAxis(d0.y, d1.y, d2.y);
+      return { a, b, c, d, e, f };
+    }
+
+    function applyAffineWarpToAlignedAfter(mat) {
+      const ctx = alignedAfterCanvas.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      ctx.setTransform(mat.a, mat.b, mat.c, mat.d, mat.e, mat.f);
+      ctx.drawImage(rawAfterCanvas, 0, 0);
+      ctx.restore();
+
+      // Build validMask by checking alpha channel of warped image
+      const img = ctx.getImageData(0, 0, W, H).data;
+      const margin = 8;
+      for (let y = 0; y < H; y++) {
+        const row = y * W;
+        for (let x = 0; x < W; x++) {
+          const inBorder = x >= margin && x < W - margin && y >= margin && y < H - margin;
+          validMask[row + x] = inBorder && img[(row + x) * 4 + 3] > 250 ? 1 : 0;
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Computer Vision Engine: Shift-Tolerant Change Detection & Blobbing
+    // -------------------------------------------------------------------------
+    function separableMinMax(src, w, h, radius) {
+      if (radius <= 0) return { minMap: src, maxMap: src };
+      const tmpMin = new Float32Array(w * h);
+      const tmpMax = new Float32Array(w * h);
+      const minMap = new Float32Array(w * h);
+      const maxMap = new Float32Array(w * h);
+
+      // Horizontal
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        for (let x = 0; x < w; x++) {
+          const x0 = Math.max(0, x - radius);
+          const x1 = Math.min(w - 1, x + radius);
+          let mn = 255, mx = 0;
+          for (let k = x0; k <= x1; k++) {
+            const v = src[row + k];
+            if (v < mn) mn = v;
+            if (v > mx) mx = v;
+          }
+          tmpMin[row + x] = mn;
+          tmpMax[row + x] = mx;
+        }
+      }
+
+      // Vertical
+      for (let y = 0; y < h; y++) {
+        const y0 = Math.max(0, y - radius);
+        const y1 = Math.min(h - 1, y + radius);
+        const row = y * w;
+        for (let x = 0; x < w; x++) {
+          let mn = 255, mx = 0;
+          for (let k = y0; k <= y1; k++) {
+            const vMin = tmpMin[k * w + x];
+            const vMax = tmpMax[k * w + x];
+            if (vMin < mn) mn = vMin;
+            if (vMax > mx) mx = vMax;
+          }
+          minMap[row + x] = mn;
+          maxMap[row + x] = mx;
+        }
+      }
+      return { minMap, maxMap };
+    }
+
+    function detectNewShotsFromAligned() {
+      const bData = beforeCanvas.getContext('2d').getImageData(0, 0, W, H).data;
+      const aData = alignedAfterCanvas.getContext('2d').getImageData(0, 0, W, H).data;
+
+      const gB = new Float32Array(W * H);
+      const gA = new Float32Array(W * H);
+      let sumB = 0, sumA = 0, cnt = 0;
+
+      for (let i = 0, p = 0; i < bData.length; i += 4, p++) {
+        const vb = 0.299 * bData[i] + 0.587 * bData[i + 1] + 0.114 * bData[i + 2];
+        const va = 0.299 * aData[i] + 0.587 * aData[i + 1] + 0.114 * aData[i + 2];
+        gB[p] = vb;
+        gA[p] = va;
+        if (validMask[p]) {
+          sumB += vb;
+          sumA += va;
+          cnt++;
+        }
+      }
+
+      if (cnt === 0) return [];
+
+      // Normalize global brightness & contrast of After -> Before
+      const meanB = sumB / cnt;
+      const meanA = sumA / cnt;
+      let varB = 0, varA = 0;
+      for (let p = 0; p < W * H; p++) {
+        if (validMask[p]) {
+          const db = gB[p] - meanB;
+          const da = gA[p] - meanA;
+          varB += db * db;
+          varA += da * da;
+        }
+      }
+      const stdB = Math.sqrt(varB / cnt);
+      const stdA = Math.sqrt(varA / cnt);
+      const gain = stdA > 8 ? clamp(stdB / stdA, 0.7, 1.45) : 1;
+
+      const gANorm = new Float32Array(W * H);
+      for (let p = 0; p < W * H; p++) {
+        gANorm[p] = clamp((gA[p] - meanA) * gain + meanB, 0, 255);
+      }
+
+      // Shift-tolerant envelope on Before image (eliminates 1-2px alignment crescents!)
+      const { minMap, maxMap } = separableMinMax(gB, W, H, state.tolerance);
+
+      // Weber-normalized darkening score: detects dark holes equally well on bright paper AND black bullseyes
+      const rawDiff = new Float32Array(W * H);
+      const anyC = state.anyContrast;
+      for (let p = 0; p < W * H; p++) {
+        if (!validMask[p]) continue;
+        const aVal = gANorm[p];
+        const rawDark = minMap[p] - aVal;
+        if (rawDark >= 16) {
+          const relDark = rawDark / Math.max(minMap[p], 40);
+          rawDiff[p] = Math.min(255, rawDark * 0.55 + relDark * 155);
+        } else if (anyC) {
+          const rawBright = aVal - maxMap[p];
+          if (rawBright >= 20) {
+            rawDiff[p] = Math.min(255, rawBright * 1.35);
+          }
+        }
+      }
+
+      // Smooth diff lightly (3x3) to kill sensor speckles
+      const smoothDiff = blurFloat3x3(rawDiff, W, H);
+
+      // Build heatmap visualization canvas
+      const hmCtx = heatmapCanvas.getContext('2d');
+      const hmImg = hmCtx.createImageData(W, H);
+      const hd = hmImg.data;
+      const thresh = 148 - state.sensitivity * 1.25; // sens 64 => 68; sens 85 => 42; sens 30 => 110
+
+      for (let p = 0, i = 0; p < W * H; p++, i += 4) {
+        const base = gB[p] * 0.35;
+        const v = smoothDiff[p];
+        if (v < 14) {
+          hd[i] = base; hd[i + 1] = base; hd[i + 2] = base; hd[i + 3] = 255;
+        } else {
+          const t = clamp(v / Math.max(thresh * 1.5, 45), 0, 1);
+          // Dark -> Amber -> Red -> White-hot
+          hd[i]     = clamp(base + t * 255, 0, 255);
+          hd[i + 1] = clamp(base + (t > 0.45 ? (t - 0.45) * 320 : t * 140), 0, 255);
+          hd[i + 2] = clamp(base + (t > 0.8 ? (t - 0.8) * 900 : 15), 0, 255);
+          hd[i + 3] = 255;
+        }
+      }
+      hmCtx.putImageData(hmImg, 0, 0);
+
+      // Connected components (BFS) over thresholded pixels
+      const visited = new Uint8Array(W * H);
+      const blobs = [];
+      const queue = new Int32Array(W * H);
+      const maxArea = 4200;
+
+      for (let y = 2; y < H - 2; y++) {
+        for (let x = 2; x < W - 2; x++) {
+          const start = y * W + x;
+          if (visited[start] || smoothDiff[start] < thresh) continue;
+
+          let head = 0, tail = 0;
+          queue[tail++] = start;
+          visited[start] = 1;
+
+          let area = 0;
+          let sumX = 0, sumY = 0, sumW = 0, maxVal = 0;
+          let minX = x, maxX = x, minY = y, maxY = y;
+          let touchesOldDark = 0;
+
+          while (head < tail) {
+            const idx = queue[head++];
+            const cx = idx % W;
+            const cy = (idx - cx) / W;
+            const val = smoothDiff[idx];
+
+            area++;
+            sumX += cx * val;
+            sumY += cy * val;
+            sumW += val;
+            if (val > maxVal) maxVal = val;
+            if (cx < minX) minX = cx;
+            if (cx > maxX) maxX = cx;
+            if (cy < minY) minY = cy;
+            if (cy > maxY) maxY = cy;
+
+            // Only count dead-black pre-existing bullet holes (<24), not charcoal bullseye ink (~53)
+            if (gB[idx] < 24) touchesOldDark++;
+
+            for (let ny = cy - 1; ny <= cy + 1; ny++) {
+              if (ny < 1 || ny >= H - 1) continue;
+              const nrow = ny * W;
+              for (let nx = cx - 1; nx <= cx + 1; nx++) {
+                if (nx < 1 || nx >= W - 1) continue;
+                const nIdx = nrow + nx;
+                if (!visited[nIdx] && smoothDiff[nIdx] >= thresh * 0.72) {
+                  visited[nIdx] = 1;
+                  queue[tail++] = nIdx;
+                }
+              }
+            }
+          }
+
+          if (area >= state.minHoleArea && area <= maxArea && maxVal >= thresh * 1.12) {
+            const bw = maxX - minX + 1;
+            const bh = maxY - minY + 1;
+            const aspect = Math.max(bw, bh) / Math.max(1, Math.min(bw, bh));
+            // Reject razor-thin edge artifacts (aspect ratio > 4.5 unless very strong)
+            if (aspect > 4.5 && maxVal < thresh * 1.6) continue;
+
+            const cx = sumX / sumW;
+            const cy = sumY / sumW;
+            const eqR = Math.max(6, Math.sqrt(area / Math.PI));
+
+            // Check small ring around blob for pre-existing dead-black hole overlap
+            let nearOldHole = touchesOldDark > 2;
+            if (!nearOldHole) {
+              const checkR = Math.round(eqR + 4);
+              for (let a = 0; a < 8; a++) {
+                const ang = (a / 8) * Math.PI * 2;
+                const px = clamp(Math.round(cx + Math.cos(ang) * checkR), 0, W - 1);
+                const py = clamp(Math.round(cy + Math.sin(ang) * checkR), 0, H - 1);
+                if (gB[py * W + px] < 24) { nearOldHole = true; break; }
+              }
+            }
+
+            blobs.push({
+              x: cx,
+              y: cy,
+              r: eqR,
+              area,
+              score: maxVal,
+              overlap: nearOldHole,
+            });
+          }
+        }
+      }
+
+      // Merge split fragments from a single ragged hole (e.g., split across a black scoring ring)
+      const merged = [];
+      blobs.sort((a, b) => b.area - a.area);
+      for (const b of blobs) {
+        let host = null;
+        for (const m of merged) {
+          const dist = Math.hypot(m.x - b.x, m.y - b.y);
+          if (dist < Math.max(m.r + b.r * 0.55, 11)) {
+            host = m;
+            break;
+          }
+        }
+        if (host) {
+          const totalArea = host.area + b.area;
+          host.x = (host.x * host.area + b.x * b.area) / totalArea;
+          host.y = (host.y * host.area + b.y * b.area) / totalArea;
+          host.area = totalArea;
+          host.r = Math.max(host.r, Math.sqrt(totalArea / Math.PI));
+          host.overlap = host.overlap || b.overlap;
+        } else {
+          merged.push({ ...b });
+        }
+      }
+
+      // Preserve any manual shots the user explicitly added on this string
+      const existingManual = state.detectedShots.filter(s => s.manual && !s.dismissed);
+
+      const newList = merged.map((m, idx) => ({
+        id: idx + 1,
+        x: m.x,
+        y: m.y,
+        r: m.r,
+        area: m.area,
+        score: m.score,
+        overlap: m.overlap,
+        manual: false,
+        dismissed: false,
+      }));
+
+      for (const man of existingManual) {
+        newList.push({ ...man, id: newList.length + 1 });
+      }
+      return newList;
+    }
+
+    function runFullAlignmentAndDetection(skipAlign = false) {
+      const t0 = performance.now();
+      if (!skipAlign) {
+        const aligned = autoAlignImages(beforeCanvas, rawAfterCanvas);
+        applyRigidWarpToAlignedAfter(aligned);
+        state.lastAlign = { ...aligned, method: 'auto', ms: 0 };
+      }
+      state.detectedShots = detectNewShotsFromAligned();
+      const elapsed = Math.round(performance.now() - t0);
+      state.lastAlign.ms = elapsed;
+
+      updateAllUI();
+      const hits = activeShots().length;
+      setStatus(hits > 0 ? `${hits} new ${hits === 1 ? 'hit' : 'hits'} found` : 'No new hits', hits > 0 ? 'success' : 'warning');
+    }
+
+    function rerunDetectionOnly() {
+      const t0 = performance.now();
+      state.detectedShots = detectNewShotsFromAligned();
+      state.lastAlign.ms = Math.round(performance.now() - t0);
+      updateAllUI();
+    }
+
+    // -------------------------------------------------------------------------
+    // Metrics, String History & UI Updates
+    // -------------------------------------------------------------------------
+    function computeGroupStats(shots) {
+      if (!shots.length) return { spreadIn: null, mpiDxIn: null, mpiDyIn: null, mpiX: 0, mpiY: 0, radiusPx: 0 };
+      const pxPerIn = W / state.targetWidthIn;
+
+      let sx = 0, sy = 0;
+      for (const s of shots) { sx += s.x; sy += s.y; }
+      const mpiX = sx / shots.length;
+      const mpiY = sy / shots.length;
+
+      let maxDist = 0;
+      let maxFromMpi = 0;
+      for (let i = 0; i < shots.length; i++) {
+        const dM = Math.hypot(shots[i].x - mpiX, shots[i].y - mpiY);
+        if (dM > maxFromMpi) maxFromMpi = dM;
+        for (let j = i + 1; j < shots.length; j++) {
+          const d = Math.hypot(shots[i].x - shots[j].x, shots[i].y - shots[j].y);
+          if (d > maxDist) maxDist = d;
+        }
+      }
+
+      const cx = W / 2;
+      const cy = H * 0.50;
+      return {
+        spreadIn: shots.length >= 2 ? maxDist / pxPerIn : 0,
+        mpiDxIn: (mpiX - cx) / pxPerIn,
+        mpiDyIn: (cy - mpiY) / pxPerIn, // + = High, - = Low
+        mpiX,
+        mpiY,
+        radiusPx: maxFromMpi,
+      };
+    }
+
+    function commitCurrentStringAsBaseline() {
+      const shots = activeShots();
+      const stats = computeGroupStats(shots);
+      if (shots.length > 0) {
+        const lr = stats.mpiDxIn >= 0 ? `${stats.mpiDxIn.toFixed(1)}" R` : `${Math.abs(stats.mpiDxIn).toFixed(1)}" L`;
+        const hl = stats.mpiDyIn >= 0 ? `${stats.mpiDyIn.toFixed(1)}" Hi` : `${Math.abs(stats.mpiDyIn).toFixed(1)}" Lo`;
+        const sessionLabel = (state.sessionName || '').trim() || `Reload ${state.magIndex}`;
+        state.history.push({
+          id: `sess_${Date.now()}_${state.magIndex}`,
+          magIndex: state.magIndex,
+          name: sessionLabel,
+          color: state.sessionColor,
+          shape: state.sessionShape,
+          reloadCap: state.reloadCap,
+          visible: true,
+          shots: shots.map(s => ({
+            x: s.x,
+            y: s.y,
+            r: s.r,
+            overlap: s.overlap,
+            manual: s.manual,
+            zone: classifyShotZone(s.x, s.y),
+          })),
+          spreadIn: stats.spreadIn,
+          mpiTxt: `${hl}, ${lr}`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        });
+        state.magIndex++;
+        state.sessionName = `Reload ${state.magIndex}`;
+        if (state.autoCycleColor) {
+          state.sessionColor = nextCycledColor(state.sessionColor);
+        }
+        saveSessionHistory();
+      }
+
+      if (state.mode === 'simulator') {
+        state.simOldHoles.push(...state.simTrueNewHoles);
+        state.simTrueNewHoles = [];
+        renderSimTruth();
+        captureSimulatedCameraFrame(simTruthCanvas, beforeCanvas, false);
+        rawAfterCanvas.getContext('2d').drawImage(beforeCanvas, 0, 0);
+        alignedAfterCanvas.getContext('2d').drawImage(beforeCanvas, 0, 0);
+        validMask.fill(1);
+      } else {
+        // Promote alignedAfter -> before
+        beforeCanvas.getContext('2d').drawImage(alignedAfterCanvas, 0, 0);
+        rawAfterCanvas.getContext('2d').drawImage(alignedAfterCanvas, 0, 0);
+        validMask.fill(1);
+      }
+
+      state.detectedShots = [];
+      state.inspectedSessionId = null;
+      state.spotlightShotIdx = null;
+      state.lastAlign = { dx: 0, dy: 0, deg: 0, scale: 1, method: 'baseline', ms: 0 };
+      updateAllUI();
+      setStatus(`${state.sessionName} baseline set`, 'success');
+    }
+
+    function renderColorSwatches() {
+      el.colorSwatchBar.innerHTML = MARKER_COLORS.map(c => {
+        const selected = c.hex.toLowerCase() === state.sessionColor.toLowerCase();
+        return `<button type="button" data-color="${c.hex}" title="${c.name}" aria-label="${c.name} marker color"
+          class="w-5 h-5 rounded-full border-2 transition-transform ${selected ? 'scale-110' : 'opacity-75 hover:opacity-100'}"
+          style="background:${c.hex}; border-color:${selected ? 'var(--foreground)' : 'var(--border)'};"></button>`;
+      }).join('');
+
+      el.colorSwatchBar.querySelectorAll('[data-color]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sessionColor = btn.getAttribute('data-color');
+          saveSessionHistory();
+          updateAllUI();
+        });
+      });
+    }
+
+    function updateAllUI() {
+      const inspected = state.inspectedSessionId
+        ? state.history.find(h => h.id === state.inspectedSessionId) || null
+        : null;
+      if (state.inspectedSessionId && !inspected) state.inspectedSessionId = null;
+
+      const shots = inspected ? inspected.shots : activeShots();
+      const displayColor = inspected ? inspected.color : state.sessionColor;
+      const displayShape = inspected ? inspected.shape : state.sessionShape;
+      const stats = computeGroupStats(shots);
+      const priorTotal = state.history.reduce((acc, h) => acc + h.shots.length, 0);
+      const allTotal = priorTotal + activeShots().length;
+
+      // Sync active session customization controls
+      if (document.activeElement !== el.inputSessionName) {
+        el.inputSessionName.value = state.sessionName;
+      }
+      el.selectReloadCap.value = String(state.reloadCap);
+      document.getElementById('chkShowNumbers').checked = state.showShotNumbers;
+      document.getElementById('chkAutoCycleColor').checked = state.autoCycleColor;
+      document.querySelectorAll('.shape-btn').forEach(b => {
+        const act = b.dataset.shape === state.sessionShape;
+        b.dataset.active = String(act);
+        if (act) b.classList.remove('text-[var(--muted-foreground)]');
+        else b.classList.add('text-[var(--muted-foreground)]');
+      });
+      renderColorSwatches();
+
+      // Inspected historical session banner
+      if (inspected) {
+        el.inspectedBanner.classList.remove('hidden');
+        el.inspectedBannerText.textContent = `Inspecting ${inspected.name} (${inspected.shots.length} shots)`;
+        el.shotListTitle.textContent = `Shots in ${inspected.name}`;
+      } else {
+        el.inspectedBanner.classList.add('hidden');
+        el.shotListTitle.textContent = `Shots in ${state.sessionName || 'Current Session'}`;
+      }
+
+      // Reload progress bar
+      const activeCount = activeShots().length;
+      if (state.reloadCap > 0) {
+        const pct = Math.min(100, Math.round((activeCount / state.reloadCap) * 100));
+        const ready = activeCount >= state.reloadCap;
+        el.reloadProgressLabel.textContent = ready
+          ? `${activeCount} / ${state.reloadCap} rds — Ready to Reload`
+          : `${activeCount} / ${state.reloadCap} rds this reload`;
+        el.reloadProgressBar.style.width = `${pct}%`;
+        el.reloadProgressBar.style.backgroundColor = ready ? 'var(--warning)' : state.sessionColor;
+      } else {
+        el.reloadProgressLabel.textContent = `${activeCount} rds this reload (no cap)`;
+        el.reloadProgressBar.style.width = '0%';
+      }
+
+      el.procTimeReadout.textContent = state.lastAlign.ms ? `${state.lastAlign.ms} ms` : '— ms';
+      el.metricNewHits.textContent = String(shots.length);
+      el.metricSessionHits.textContent = String(allTotal);
+
+      if (shots.length >= 2) {
+        el.metricSpread.textContent = `${stats.spreadIn.toFixed(2)}"`;
+      } else if (shots.length === 1) {
+        el.metricSpread.textContent = '1 shot';
+      } else {
+        el.metricSpread.textContent = '—';
+      }
+
+      if (shots.length >= 1) {
+        const lr = stats.mpiDxIn >= 0 ? `${stats.mpiDxIn.toFixed(1)}" R` : `${Math.abs(stats.mpiDxIn).toFixed(1)}" L`;
+        const hl = stats.mpiDyIn >= 0 ? `${stats.mpiDyIn.toFixed(1)}" Hi` : `${Math.abs(stats.mpiDyIn).toFixed(1)}" Lo`;
+        el.metricMPI.textContent = `${hl}, ${lr}`;
+      } else {
+        el.metricMPI.textContent = '—';
+      }
+
+      if (state.lastAlign.method === '3-pin') {
+        el.alignReadout.textContent = 'Align: 3-Pin Affine';
+      } else {
+        const a = state.lastAlign;
+        const sDx = (a.dx >= 0 ? '+' : '') + a.dx.toFixed(1);
+        const sDy = (a.dy >= 0 ? '+' : '') + a.dy.toFixed(1);
+        const sDeg = (a.deg >= 0 ? '+' : '') + a.deg.toFixed(1);
+        el.alignReadout.textContent = `Align: ${sDx}px, ${sDy}px, ${sDeg}°`;
+      }
+
+      // Per-shot log within current (or inspected) session
+      const glyph = SHAPE_GLYPHS[displayShape] || '✕';
+      if (shots.length === 0) {
+        el.shotChipList.innerHTML = '<div class="text-[var(--muted-foreground)]">No shots recorded in this session yet.</div>';
+      } else {
+        el.shotChipList.innerHTML = shots.map((s, idx) => {
+          const zone = s.zone || classifyShotZone(s.x, s.y);
+          const off = formatShotOffset(s.x, s.y);
+          const tag = s.manual ? 'Manual' : s.overlap ? 'Edge' : 'Clean';
+          const isSpot = state.spotlightShotIdx === idx;
+          const dismissBtn = !inspected
+            ? `<button type="button" data-dismiss-shot="${idx}" title="Remove shot" class="px-1 text-[var(--muted-foreground)] hover:text-[var(--error)] font-bold">×</button>`
+            : '';
+          return `<div data-spotlight-shot="${idx}" class="flex items-center justify-between gap-2 px-2 py-1 rounded-md border cursor-pointer transition ${
+            isSpot
+              ? 'border-[var(--primary)] bg-[var(--background)]'
+              : 'border-[var(--border)] bg-[var(--background)]/70 hover:border-[var(--foreground)]'
+          }">
+            <span class="inline-flex items-center gap-1.5 font-mono min-w-0">
+              <span class="font-bold shrink-0" style="color:${displayColor}">${glyph}</span>
+              <span class="font-semibold">#${idx + 1}</span>
+              <span class="px-1 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">${zone}</span>
+              <span class="text-[var(--muted-foreground)] truncate">${off}</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5 shrink-0">
+              <span class="text-[var(--muted-foreground)]">${tag}</span>
+              ${dismissBtn}
+            </span>
+          </div>`;
+        }).join('');
+
+        el.shotChipList.querySelectorAll('[data-spotlight-shot]').forEach(row => {
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('[data-dismiss-shot]')) return;
+            const idx = Number(row.getAttribute('data-spotlight-shot'));
+            state.spotlightShotIdx = state.spotlightShotIdx === idx ? null : idx;
+            updateAllUI();
+          });
+        });
+
+        el.shotChipList.querySelectorAll('[data-dismiss-shot]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const activeIdx = Number(btn.getAttribute('data-dismiss-shot'));
+            const actList = activeShots();
+            const targetShot = actList[activeIdx];
+            if (targetShot) {
+              targetShot.dismissed = true;
+              state.spotlightShotIdx = null;
+              updateAllUI();
+            }
+          });
+        });
+      }
+
+      // Reload Session History list with visibility toggles + inline customizer
+      if (state.history.length === 0) {
+        el.historyList.innerHTML = `<div class="text-[var(--muted-foreground)]">
+          Tap <strong>Reload / New Session</strong> between magazines to log each reload's shots and customize its markers.
+        </div>`;
+      } else {
+        el.historyList.innerHTML = state.history.slice().reverse().map(item => {
+          const isInspected = state.inspectedSessionId === item.id;
+          const isEditing = state.editingHistoryId === item.id;
+          const spreadTxt = item.shots.length >= 2 ? `${item.spreadIn.toFixed(2)}" grp` : '1 hit';
+          const itemGlyph = SHAPE_GLYPHS[item.shape || 'x'] || '✕';
+          const vis = item.visible !== false;
+
+          const editorHtml = isEditing ? `
+            <div class="mt-2 pt-2 border-t border-[var(--border)] space-y-2" data-editor-box="${item.id}">
+              <input type="text" data-edit-name="${item.id}" value="${escapeHtml(item.name)}" maxlength="28"
+                class="w-full bg-[var(--card)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--foreground)]" />
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="inline-flex items-center gap-1">
+                  ${MARKER_COLORS.map(c => `
+                    <button type="button" data-edit-color="${item.id}" data-hex="${c.hex}" title="${c.name}"
+                      class="w-4 h-4 rounded-full border-2"
+                      style="background:${c.hex}; border-color:${c.hex.toLowerCase() === item.color.toLowerCase() ? 'var(--foreground)' : 'var(--border)'};"></button>
+                  `).join('')}
+                </div>
+                <div class="inline-flex items-center gap-1">
+                  ${['x', 'ring', 'plus', 'diamond'].map(sh => `
+                    <button type="button" data-edit-shape="${item.id}" data-sh="${sh}"
+                      class="px-1.5 py-0.5 rounded border text-xs font-mono ${
+                        (item.shape || 'x') === sh
+                          ? 'bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)]'
+                          : 'border-[var(--border)] text-[var(--muted-foreground)]'
+                      }">${SHAPE_GLYPHS[sh]}</button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-0.5">
+                <button type="button" data-delete-session="${item.id}" class="text-[var(--error)] hover:underline">Delete session</button>
+                <button type="button" data-close-edit="${item.id}" class="text-[var(--link)] hover:underline font-medium">Done</button>
+              </div>
+            </div>
+          ` : '';
+
+          return `<div class="rounded-lg border p-2 transition ${
+            isInspected
+              ? 'border-[var(--primary)] bg-[var(--background)]'
+              : 'border-[var(--border)] bg-[var(--background)]/60'
+          }">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2 min-w-0 flex-1">
+                <input type="checkbox" data-toggle-vis="${item.id}" ${vis ? 'checked' : ''}
+                  title="Show/hide this reload on target" class="accent-[var(--primary)] shrink-0 cursor-pointer mt-0.5" />
+                <button type="button" data-inspect-session="${item.id}" class="min-w-0 flex-1 text-left">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="font-mono font-bold text-sm leading-none shrink-0" style="color:${item.color}">${itemGlyph}</span>
+                    <span class="font-semibold truncate">${escapeHtml(item.name)}</span>
+                  </div>
+                  <div class="text-[var(--muted-foreground)] font-mono tabular-nums mt-0.5">
+                    ${item.shots.length} ${item.shots.length === 1 ? 'shot' : 'shots'} · ${spreadTxt} · ${item.timestamp}
+                  </div>
+                </button>
+              </div>
+              <button type="button" data-edit-session="${item.id}"
+                class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] shrink-0">
+                ${isEditing ? 'Close' : 'Edit'}
+              </button>
+            </div>
+            ${editorHtml}
+          </div>`;
+        }).join('');
+
+        el.historyList.querySelectorAll('[data-toggle-vis]').forEach(chk => {
+          chk.addEventListener('change', () => {
+            const id = chk.getAttribute('data-toggle-vis');
+            const item = state.history.find(h => h.id === id);
+            if (item) {
+              item.visible = chk.checked;
+              saveSessionHistory();
+              renderMainCanvas();
+            }
+          });
+        });
+
+        el.historyList.querySelectorAll('[data-inspect-session]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-inspect-session');
+            state.inspectedSessionId = state.inspectedSessionId === id ? null : id;
+            state.spotlightShotIdx = null;
+            updateAllUI();
+          });
+        });
+
+        el.historyList.querySelectorAll('[data-edit-session]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-edit-session');
+            state.editingHistoryId = state.editingHistoryId === id ? null : id;
+            updateAllUI();
+          });
+        });
+
+        el.historyList.querySelectorAll('[data-edit-name]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const id = inp.getAttribute('data-edit-name');
+            const item = state.history.find(h => h.id === id);
+            if (item && inp.value.trim()) {
+              item.name = inp.value.trim();
+              saveSessionHistory();
+              updateAllUI();
+            }
+          });
+        });
+
+        el.historyList.querySelectorAll('[data-edit-color]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-edit-color');
+            const item = state.history.find(h => h.id === id);
+            if (item) {
+              item.color = btn.getAttribute('data-hex');
+              saveSessionHistory();
+              updateAllUI();
+            }
+          });
+        });
+
+        el.historyList.querySelectorAll('[data-edit-shape]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-edit-shape');
+            const item = state.history.find(h => h.id === id);
+            if (item) {
+              item.shape = btn.getAttribute('data-sh');
+              saveSessionHistory();
+              updateAllUI();
+            }
+          });
+        });
+
+        el.historyList.querySelectorAll('[data-delete-session]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-delete-session');
+            state.history = state.history.filter(h => h.id !== id);
+            if (state.inspectedSessionId === id) state.inspectedSessionId = null;
+            if (state.editingHistoryId === id) state.editingHistoryId = null;
+            saveSessionHistory();
+            updateAllUI();
+          });
+        });
+
+        el.historyList.querySelectorAll('[data-close-edit]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.editingHistoryId = null;
+            updateAllUI();
+          });
+        });
+      }
+
+      renderMainCanvas();
+    }
+
+    // -------------------------------------------------------------------------
+    // Main Canvas Renderer (Overlay, Blink, Wipe, Heatmap, 3-Pin Align)
+    // -------------------------------------------------------------------------
+    function drawShotMarker(ctx, x, y, r, label, color, opts = {}) {
+      const {
+        faded = false,
+        overlap = false,
+        shape = 'x',
+        showLabel = state.showShotNumbers,
+        spotlight = false,
+      } = opts;
+      const arm = Math.max(r + 3, 11);
+      ctx.save();
+      ctx.globalAlpha = faded ? 0.50 : 1;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (spotlight) {
+        ctx.beginPath();
+        ctx.arc(x, y, arm + 10, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      const drawPath = () => {
+        ctx.beginPath();
+        if (shape === 'x') {
+          ctx.moveTo(x - arm, y - arm); ctx.lineTo(x + arm, y + arm);
+          ctx.moveTo(x + arm, y - arm); ctx.lineTo(x - arm, y + arm);
+        } else if (shape === 'plus') {
+          const pArm = arm + 2;
+          ctx.moveTo(x - pArm, y); ctx.lineTo(x + pArm, y);
+          ctx.moveTo(x, y - pArm); ctx.lineTo(x, y + pArm);
+        } else if (shape === 'diamond') {
+          const dArm = arm + 3;
+          ctx.moveTo(x, y - dArm);
+          ctx.lineTo(x + dArm, y);
+          ctx.lineTo(x, y + dArm);
+          ctx.lineTo(x - dArm, y);
+          ctx.closePath();
+        } else {
+          // 'ring'
+          ctx.arc(x, y, arm + 2, 0, Math.PI * 2);
+        }
+      };
+
+      // Dark outer halo for razor-sharp visibility on both white paper & black bullseyes
+      drawPath();
+      ctx.strokeStyle = 'rgba(0,0,0,0.86)';
+      ctx.lineWidth = faded ? 4.2 : 6.2;
+      ctx.stroke();
+
+      // Main colored stroke
+      drawPath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = faded ? 2.2 : 3.2;
+      if (overlap && shape === 'ring') ctx.setLineDash([5, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Tiny center dot for ring/diamond
+      if (shape === 'ring' || shape === 'diamond') {
+        ctx.beginPath();
+        ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+
+      // Compact shot number badge
+      if (!faded && showLabel && label) {
+        const bx = x + arm + 9;
+        const by = y - arm - 4;
+        ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const tw = ctx.measureText(label).width;
+        const pw = Math.max(19, tw + 7);
+        const ph = 17;
+        ctx.fillStyle = 'rgba(10, 10, 12, 0.90)';
+        ctx.beginPath();
+        ctx.roundRect(bx - pw / 2, by - ph / 2, pw, ph, 4);
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, bx, by + 0.5);
+      }
+      ctx.restore();
+    }
+
+    function drawMPIAndGroup(ctx, shots, color) {
+      if (!state.showMPI || shots.length < 2) return;
+      const stats = computeGroupStats(shots);
+      ctx.save();
+
+      // Bounding circle around MPI
+      ctx.beginPath();
+      ctx.arc(stats.mpiX, stats.mpiY, stats.radiusPx + 8, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 5]);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(stats.mpiX, stats.mpiY, stats.radiusPx + 8, 0, Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // MPI Crosshair
+      const mx = stats.mpiX, my = stats.mpiY;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(mx - 10, my); ctx.lineTo(mx + 10, my);
+      ctx.moveTo(mx, my - 10); ctx.lineTo(mx, my + 10);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(mx - 10, my); ctx.lineTo(mx + 10, my);
+      ctx.moveTo(mx, my - 10); ctx.lineTo(mx, my + 10);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function renderMainCanvas() {
+      const theme = getThemeColors();
+      mainCtx.clearRect(0, 0, W, H);
+      mainCtx.fillStyle = theme.bg;
+      mainCtx.fillRect(0, 0, W, H);
+
+      // Special interactive mode: 3-Pin Manual Alignment in Photo Mode
+      if (state.mode === 'photo' && state.pinAlignActive) {
+        const src = state.pinStage === 'before' ? beforeCanvas : rawAfterCanvas;
+        mainCtx.drawImage(src, 0, 0);
+        const pts = state.pinStage === 'before' ? state.pinBeforePts : state.pinAfterPts;
+        pts.forEach((p, idx) => {
+          drawShotMarker(mainCtx, p.x, p.y, 8, `P${idx + 1}`, '#22d3ee', { shape: 'ring', showLabel: true });
+        });
+        return;
+      }
+
+      // Empty state for Photo mode before images are loaded
+      if (state.mode === 'photo' && !state.photoBeforeLoaded) {
+        mainCtx.fillStyle = theme.muted;
+        mainCtx.font = '600 15px system-ui, -apple-system, sans-serif';
+        mainCtx.textAlign = 'center';
+        mainCtx.textBaseline = 'middle';
+        mainCtx.fillText('Upload or snap a Before photo to begin', W / 2, H / 2 - 12);
+        mainCtx.font = '400 12px system-ui, -apple-system, sans-serif';
+        mainCtx.fillText('Or click "Load Sample Pair" above to test auto-alignment', W / 2, H / 2 + 14);
+        return;
+      }
+
+      // Empty state for Live mode when camera is off
+      if (state.mode === 'live' && !state.liveActive) {
+        mainCtx.fillStyle = theme.muted;
+        mainCtx.font = '600 15px system-ui, -apple-system, sans-serif';
+        mainCtx.textAlign = 'center';
+        mainCtx.textBaseline = 'middle';
+        mainCtx.fillText('Mount your phone and tap "Start Rear Camera"', W / 2, H / 2 - 12);
+        mainCtx.font = '400 12px system-ui, -apple-system, sans-serif';
+        mainCtx.fillText('Frame the 7 ft target, capture baseline, and shoot hands-free', W / 2, H / 2 + 14);
+        return;
+      }
+
+      // Base image depending on inspection view
+      if (state.view === 'heatmap') {
+        mainCtx.drawImage(heatmapCanvas, 0, 0);
+      } else if (state.view === 'blink') {
+        mainCtx.drawImage(state.blinkShowAfter ? alignedAfterCanvas : beforeCanvas, 0, 0);
+        el.blinkPhaseBadge.textContent = state.blinkShowAfter ? 'AFTER' : 'BEFORE';
+      } else if (state.view === 'wipe') {
+        const splitX = Math.round(W * state.wipeRatio);
+        mainCtx.drawImage(alignedAfterCanvas, 0, 0);
+        mainCtx.save();
+        mainCtx.beginPath();
+        mainCtx.rect(0, 0, splitX, H);
+        mainCtx.clip();
+        mainCtx.drawImage(beforeCanvas, 0, 0);
+        mainCtx.restore();
+
+        // Wipe divider line
+        mainCtx.strokeStyle = 'rgba(0,0,0,0.8)';
+        mainCtx.lineWidth = 4;
+        mainCtx.beginPath(); mainCtx.moveTo(splitX, 0); mainCtx.lineTo(splitX, H); mainCtx.stroke();
+        mainCtx.strokeStyle = '#ffffff';
+        mainCtx.lineWidth = 2;
+        mainCtx.beginPath(); mainCtx.moveTo(splitX, 0); mainCtx.lineTo(splitX, H); mainCtx.stroke();
+
+        // Labels
+        mainCtx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+        mainCtx.fillStyle = 'rgba(0,0,0,0.72)';
+        mainCtx.fillRect(10, 10, 66, 22);
+        mainCtx.fillRect(W - 68, 10, 58, 22);
+        mainCtx.fillStyle = '#ffffff';
+        mainCtx.textAlign = 'left';
+        mainCtx.textBaseline = 'middle';
+        mainCtx.fillText('BEFORE', 18, 21);
+        mainCtx.fillText('AFTER', W - 60, 21);
+      } else {
+        // Default: Overlay Markers view
+        const baseImg = (state.mode === 'photo' && !state.photoAfterLoaded) ||
+                        (state.mode === 'live' && !state.liveHasBaseline)
+          ? beforeCanvas
+          : alignedAfterCanvas;
+        mainCtx.drawImage(baseImg, 0, 0);
+      }
+
+      // Draw Shot Markers in Overlay (and lightly on Heatmap)
+      if (state.view === 'overlay' || state.view === 'heatmap') {
+        if (state.inspectedSessionId !== null) {
+          const hist = state.history.find(h => h.id === state.inspectedSessionId);
+          if (hist) {
+            drawMPIAndGroup(mainCtx, hist.shots, hist.color);
+            hist.shots.forEach((s, i) => {
+              drawShotMarker(mainCtx, s.x, s.y, s.r, `${i + 1}`, hist.color, {
+                shape: hist.shape || 'x',
+                overlap: s.overlap,
+                spotlight: state.spotlightShotIdx === i,
+              });
+            });
+          }
+        } else {
+          // Visible prior reload sessions (faded, each in its own custom shape & color)
+          if (state.showPriorMags) {
+            for (const h of state.history) {
+              if (h.visible === false) continue;
+              for (const s of h.shots) {
+                drawShotMarker(mainCtx, s.x, s.y, s.r, '', h.color, {
+                  shape: h.shape || 'x',
+                  faded: true,
+                  showLabel: false,
+                });
+              }
+            }
+          }
+          // Current active reload session shots (bold Red X by default!)
+          const cur = activeShots();
+          const col = currentMagColor();
+          drawMPIAndGroup(mainCtx, cur, col);
+          cur.forEach((s, i) => {
+            drawShotMarker(mainCtx, s.x, s.y, s.r, `${i + 1}`, col, {
+              shape: state.sessionShape,
+              overlap: s.overlap,
+              spotlight: state.spotlightShotIdx === i,
+            });
+          });
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Photo Upload & Sample Pair Loader (Handheld Before/After Mode)
+    // -------------------------------------------------------------------------
+    function drawImageCoverContain(img, destCanvas) {
+      const ctx = destCanvas.getContext('2d');
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(0, 0, W, H);
+      const scale = Math.min(W / img.width, H / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      const dx = (W - dw) / 2;
+      const dy = (H - dh) / 2;
+      ctx.drawImage(img, dx, dy, dw, dh);
+    }
+
+    function handlePhotoFile(file, which) {
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        if (which === 'before') {
+          drawImageCoverContain(img, beforeCanvas);
+          state.photoBeforeLoaded = true;
+          if (!state.photoAfterLoaded) {
+            alignedAfterCanvas.getContext('2d').drawImage(beforeCanvas, 0, 0);
+            rawAfterCanvas.getContext('2d').drawImage(beforeCanvas, 0, 0);
+          }
+        } else {
+          drawImageCoverContain(img, rawAfterCanvas);
+          state.photoAfterLoaded = true;
+        }
+        updatePhotoButtons();
+        if (state.photoBeforeLoaded && state.photoAfterLoaded) {
+          el.photoStatusLine.textContent = 'Both photos loaded — auto-aligned and diffed.';
+          runFullAlignmentAndDetection();
+        } else {
+          el.photoStatusLine.textContent = 'Before photo ready. Now snap or upload your After photo.';
+          renderMainCanvas();
+        }
+      };
+      img.src = url;
+    }
+
+    function updatePhotoButtons() {
+      const both = state.photoBeforeLoaded && state.photoAfterLoaded;
+      el.btnPhotoAutoAlign.disabled = !both;
+      el.btnPhotoPinAlign.disabled = !both;
+      el.btnPhotoPromoteBaseline.disabled = !both;
+    }
+
+    function loadSamplePhotoPair() {
+      renderCleanPaperTarget(simPaperCanvas);
+      const oldHoles = [];
+      const cx = W / 2, cy = H * 0.50;
+      for (let i = 0; i < 42; i++) {
+        oldHoles.push({
+          x: clamp(cx + randn() * 68, 55, W - 55),
+          y: clamp(cy + randn() * 68, 70, H - 70),
+          r: 8.5 + Math.random() * 2,
+          seed: (i + 10) * 99991,
+        });
+      }
+      // Draw Before sample
+      const tmp = createCanvas();
+      const tCtx = tmp.getContext('2d');
+      tCtx.drawImage(simPaperCanvas, 0, 0);
+      oldHoles.forEach(h => drawBulletHole(tCtx, h));
+      captureSimulatedCameraFrame(tmp, beforeCanvas, false);
+
+      // Add 5 new shots (including 1 tight edge overlap!)
+      const newHoles = [
+        { x: cx - 24, y: cy - 18, r: 9.5, seed: 501 },
+        { x: cx + 14, y: cy - 32, r: 9.8, seed: 502 },
+        { x: cx + 38, y: cy + 22, r: 9.2, seed: 503 },
+        { x: cx - 55, y: cy + 44, r: 9.6, seed: 504 },
+        { x: oldHoles[2].x + 11, y: oldHoles[2].y - 6, r: 9.5, seed: 505 },
+      ];
+      newHoles.forEach(h => drawBulletHole(tCtx, h));
+
+      // Apply noticeable handheld camera shift (+14px, -11px, +2.3° tilt) + lighting shift
+      const rCtx = rawAfterCanvas.getContext('2d');
+      rCtx.fillStyle = '#18181b';
+      rCtx.fillRect(0, 0, W, H);
+      rCtx.save();
+      rCtx.translate(W / 2 + 14, H / 2 - 11);
+      rCtx.rotate((2.3 * Math.PI) / 180);
+      rCtx.scale(1.018, 1.018);
+      rCtx.drawImage(tmp, -W / 2, -H / 2);
+      rCtx.restore();
+
+      // Subtle warm lighting shift
+      const im = rCtx.getImageData(0, 0, W, H);
+      const d = im.data;
+      for (let i = 0; i < d.length; i += 4) {
+        d[i]     = clamp(d[i] * 0.94 + 7, 0, 255);
+        d[i + 1] = clamp(d[i + 1] * 0.93 + 5, 0, 255);
+        d[i + 2] = clamp(d[i + 2] * 0.91 + 4, 0, 255);
+      }
+      rCtx.putImageData(im, 0, 0);
+
+      state.photoBeforeLoaded = true;
+      state.photoAfterLoaded = true;
+      state.inspectedSessionId = null;
+      state.spotlightShotIdx = null;
+      updatePhotoButtons();
+      el.photoStatusLine.textContent = 'Sample pair loaded (42 old holes + 5 new shots, shifted +14px / +2.3°).';
+      runFullAlignmentAndDetection();
+    }
+
+    // -------------------------------------------------------------------------
+    // Live Mounted Camera Mode (getUserMedia + Stability Gate + Mic Assist)
+    // -------------------------------------------------------------------------
+    function captureLiveVideoToCanvas(destCanvas) {
+      if (!liveVideo.videoWidth || !liveVideo.videoHeight) return false;
+      const vw = liveVideo.videoWidth;
+      const vh = liveVideo.videoHeight;
+      const zoom = state.liveHardwareZoom ? 1.0 : state.liveZoom;
+      // Center-crop matching W:H aspect ratio with digital zoom
+      const targetAspect = W / H;
+      let cropW, cropH;
+      if (vw / vh > targetAspect) {
+        cropH = vh / zoom;
+        cropW = cropH * targetAspect;
+      } else {
+        cropW = vw / zoom;
+        cropH = cropW / targetAspect;
+      }
+      const sx = (vw - cropW) / 2;
+      const sy = (vh - cropH) / 2;
+      const ctx = destCanvas.getContext('2d');
+      ctx.drawImage(liveVideo, sx, sy, cropW, cropH, 0, 0, W, H);
+      return true;
+    }
+
+    async function startLiveCamera() {
+      el.liveCameraError.classList.add('hidden');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showLiveError('Camera API is not available in this browser context. Try Before/After Photos or open over HTTPS on your phone.');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false,
+        });
+        state.liveStream = stream;
+        liveVideo.srcObject = stream;
+        await liveVideo.play();
+        state.liveActive = true;
+
+        // Detect hardware optical zoom if supported by the device camera
+        state.liveHardwareZoom = false;
+        const vTrack = stream.getVideoTracks()[0];
+        if (vTrack && typeof vTrack.getCapabilities === 'function') {
+          const caps = vTrack.getCapabilities();
+          if (caps && caps.zoom && caps.zoom.max > caps.zoom.min) {
+            state.liveHardwareZoom = true;
+            const zSlider = document.getElementById('sliderLiveZoom');
+            zSlider.min = String(caps.zoom.min);
+            zSlider.max = String(Math.min(caps.zoom.max, 6));
+            zSlider.step = String(caps.zoom.step || 0.1);
+            state.liveZoom = clamp(state.liveZoom, caps.zoom.min, Math.min(caps.zoom.max, 6));
+            zSlider.value = String(state.liveZoom);
+            document.getElementById('readoutLiveZoom').textContent = `${state.liveZoom.toFixed(1)}x`;
+            try { await vTrack.applyConstraints({ advanced: [{ zoom: state.liveZoom }] }); } catch {}
+          }
+        }
+        // Keep phone screen awake while mounted at the bench
+        if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+          try { state.liveWakeLock = await navigator.wakeLock.request('screen'); } catch {}
+        }
+        state.liveHasBaseline = false;
+        el.btnToggleCamera.textContent = 'Stop Camera';
+        el.btnLiveBaseline.disabled = false;
+        el.btnLiveCheckNow.disabled = true;
+        el.btnLiveNextMag.disabled = true;
+        el.liveStabilityBadge.textContent = 'Framing Target';
+        setStatus('Live camera active', 'success');
+        if (state.liveMicAssist) startMicAssist();
+      } catch (err) {
+        showLiveError(`Could not access camera (${err.name || 'permission denied'}). In sandboxed previews camera access may be blocked—use Range Simulator or Before/After Photos to test.`);
+      }
+    }
+
+    function stopLiveCamera() {
+      if (state.liveStream) {
+        state.liveStream.getTracks().forEach(t => t.stop());
+        state.liveStream = null;
+      }
+      stopMicAssist();
+      if (state.liveWakeLock) {
+        try { state.liveWakeLock.release(); } catch {}
+        state.liveWakeLock = null;
+      }
+      state.liveHardwareZoom = false;
+      state.liveActive = false;
+      state.liveHasBaseline = false;
+      el.btnToggleCamera.textContent = 'Start Rear Camera';
+      el.btnLiveBaseline.disabled = true;
+      el.btnLiveCheckNow.disabled = true;
+      el.btnLiveNextMag.disabled = true;
+      el.liveStabilityBadge.textContent = 'Camera Off';
+      setStatus('Camera stopped', 'warning');
+      renderMainCanvas();
+    }
+
+    function showLiveError(msg) {
+      el.liveCameraError.textContent = msg;
+      el.liveCameraError.classList.remove('hidden');
+      setStatus('Camera unavailable', 'warning');
+    }
+
+    async function startMicAssist() {
+      if (state.liveAudioCtx || !navigator.mediaDevices?.getUserMedia) return;
+      try {
+        const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const src = ctx.createMediaStreamSource(audioStream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const buf = new Uint8Array(analyser.frequencyBinCount);
+        state.liveAudioCtx = { ctx, audioStream, analyser, buf };
+      } catch {
+        // Silently disable if mic denied
+        document.getElementById('chkLiveMicAssist').checked = false;
+        state.liveMicAssist = false;
+      }
+    }
+
+    function stopMicAssist() {
+      if (!state.liveAudioCtx) return;
+      state.liveAudioCtx.audioStream.getTracks().forEach(t => t.stop());
+      state.liveAudioCtx.ctx.close();
+      state.liveAudioCtx = null;
+    }
+
+    let lastLiveTick = 0;
+    let prevLiveGray = null;
+
+    function liveLoop(ts) {
+      requestAnimationFrame(liveLoop);
+      if (state.mode !== 'live' || !state.liveActive) return;
+
+      // Update live preview at ~15 fps when waiting for baseline or in overlay
+      if (ts - lastLiveTick < 70) return;
+      lastLiveTick = ts;
+
+      // Mic transient peak check
+      if (state.liveMicAssist && state.liveAudioCtx) {
+        const { analyser, buf } = state.liveAudioCtx;
+        analyser.getByteTimeDomainData(buf);
+        let peak = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const d = Math.abs(buf[i] - 128);
+          if (d > peak) peak = d;
+        }
+        if (peak > 75) state.liveMicTriggeredAt = ts;
+      }
+
+      if (!state.liveHasBaseline) {
+        if (captureLiveVideoToCanvas(beforeCanvas)) {
+          renderMainCanvas();
+        }
+        return;
+      }
+
+      // Compute frame-to-frame motion on 1/4 scale to gate against target sway
+      const pCtx = livePrevCanvas.getContext('2d');
+      captureLiveVideoToCanvas(rawAfterCanvas);
+      pCtx.drawImage(rawAfterCanvas, 0, 0, 135, 170);
+      const data = pCtx.getImageData(0, 0, 135, 170).data;
+      const curGray = new Uint8Array(135 * 170);
+      let diffSum = 0;
+      for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+        const g = (data[i] * 3 + data[i + 1] * 6 + data[i + 2]) / 10;
+        curGray[j] = g;
+        if (prevLiveGray) diffSum += Math.abs(g - prevLiveGray[j]);
+      }
+      prevLiveGray = curGray;
+      const motion = diffSum / (135 * 170);
+      state.liveLastMotion = motion;
+
+      if (motion < 2.2) {
+        state.liveStableFrames++;
+        el.liveStabilityBadge.textContent = `Stable (${motion.toFixed(1)})`;
+      } else {
+        state.liveStableFrames = 0;
+        el.liveStabilityBadge.textContent = `Swaying (${motion.toFixed(1)})`;
+      }
+
+      const micReady = !state.liveMicAssist || (state.liveMicTriggeredAt > 0 && ts - state.liveMicTriggeredAt > 550);
+      if (state.liveAutoDetect && state.liveStableFrames === 7 && micReady) {
+        state.liveMicTriggeredAt = 0;
+        runFullAlignmentAndDetection();
+      } else if (state.view === 'overlay' && state.detectedShots.length === 0) {
+        // Show live feed smoothly before first shot
+        alignedAfterCanvas.getContext('2d').drawImage(rawAfterCanvas, 0, 0);
+        renderMainCanvas();
+      }
+    }
+    requestAnimationFrame(liveLoop);
+
+    // -------------------------------------------------------------------------
+    // Blink Comparator Loop
+    // -------------------------------------------------------------------------
+    let blinkTimer = null;
+    function restartBlinkTimer() {
+      if (blinkTimer) clearInterval(blinkTimer);
+      blinkTimer = null;
+      if (state.view === 'blink' && !state.blinkPaused) {
+        const intervalMs = Math.max(100, Math.round(500 / state.blinkHz));
+        blinkTimer = setInterval(() => {
+          state.blinkShowAfter = !state.blinkShowAfter;
+          renderMainCanvas();
+        }, intervalMs);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Canvas Pointer Interaction (Tap to Fire / Edit Hits / 3-Pin Align)
+    // -------------------------------------------------------------------------
+    function canvasCoordsFromEvent(ev) {
+      const rect = mainCanvas.getBoundingClientRect();
+      const x = ((ev.clientX - rect.left) / rect.width) * W;
+      const y = ((ev.clientY - rect.top) / rect.height) * H;
+      return { x: clamp(x, 0, W), y: clamp(y, 0, H) };
+    }
+
+    mainCanvas.addEventListener('click', (ev) => {
+      const pt = canvasCoordsFromEvent(ev);
+
+      // 1. 3-Pin Manual Alignment flow
+      if (state.mode === 'photo' && state.pinAlignActive) {
+        if (state.pinStage === 'before') {
+          state.pinBeforePts.push(pt);
+          if (state.pinBeforePts.length < 3) {
+            el.photoPinPrompt.textContent = `Tap 3 matching landmarks on BEFORE (${state.pinBeforePts.length + 1}/3)`;
+          } else {
+            state.pinStage = 'after';
+            el.photoPinPrompt.textContent = 'Now tap the SAME 3 landmarks on AFTER (1/3)';
+          }
+          renderMainCanvas();
+        } else {
+          state.pinAfterPts.push(pt);
+          if (state.pinAfterPts.length < 3) {
+            el.photoPinPrompt.textContent = `Tap the SAME 3 landmarks on AFTER (${state.pinAfterPts.length + 1}/3)`;
+            renderMainCanvas();
+          } else {
+            const mat = solveAffine3Pts(state.pinAfterPts, state.pinBeforePts);
+            state.pinAlignActive = false;
+            el.photoPinHelper.classList.add('hidden');
+            if (mat) {
+              applyAffineWarpToAlignedAfter(mat);
+              state.lastAlign = { dx: 0, dy: 0, deg: 0, scale: 1, method: '3-pin', ms: 0 };
+              runFullAlignmentAndDetection(true);
+            } else {
+              setStatus('3 points were collinear — retry', 'error');
+              renderMainCanvas();
+            }
+          }
+        }
+        return;
+      }
+
+      // 2. Edit Hits mode (dismiss false positive or add manual hit)
+      if (state.editMarkers) {
+        const hitIdx = state.detectedShots.findIndex(s => !s.dismissed && Math.hypot(s.x - pt.x, s.y - pt.y) < Math.max(s.r + 12, 20));
+        if (hitIdx >= 0) {
+          state.detectedShots[hitIdx].dismissed = true;
+          updateAllUI();
+        } else {
+          state.detectedShots.push({
+            id: state.detectedShots.length + 1,
+            x: pt.x,
+            y: pt.y,
+            r: 9,
+            area: 80,
+            score: 100,
+            overlap: false,
+            manual: true,
+            dismissed: false,
+          });
+          updateAllUI();
+        }
+        return;
+      }
+
+      // 3. Simulator mode: tap anywhere to punch a realistic shot
+      if (state.mode === 'simulator') {
+        fireSimulatedShots([pt]);
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // UI Event Bindings
+    // -------------------------------------------------------------------------
+    function switchMode(newMode) {
+      if (state.mode === 'live' && newMode !== 'live' && state.liveActive) {
+        stopLiveCamera();
+      }
+      state.mode = newMode;
+      state.pinAlignActive = false;
+      el.photoPinHelper.classList.add('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.mode === newMode;
+        b.dataset.active = String(active);
+        b.setAttribute('aria-selected', String(active));
+        if (active) {
+          b.classList.remove('text-[var(--muted-foreground)]');
+        } else {
+          b.classList.add('text-[var(--muted-foreground)]');
+        }
+      });
+
+      document.getElementById('controlsSimulator').classList.toggle('hidden', newMode !== 'simulator');
+      document.getElementById('controlsPhoto').classList.toggle('hidden', newMode !== 'photo');
+      document.getElementById('controlsLive').classList.toggle('hidden', newMode !== 'live');
+
+      if (newMode === 'simulator') {
+        el.canvasHint.textContent = 'Tap target to fire a simulated shot • Toggle "Edit Hits" to dismiss or add hits.';
+        initSimulatorTarget(false);
+      } else if (newMode === 'photo') {
+        el.canvasHint.textContent = 'Use Blink or Wipe to verify tight holes • Toggle "Edit Hits" to refine markers.';
+        state.detectedShots = [];
+        state.inspectedSessionId = null;
+        state.spotlightShotIdx = null;
+        if (!state.photoBeforeLoaded) setStatus('Waiting for photos', 'warning');
+        updateAllUI();
+      } else {
+        el.canvasHint.textContent = 'Lock baseline after framing your target • Auto-detects once sway settles.';
+        state.detectedShots = [];
+        state.inspectedSessionId = null;
+        state.spotlightShotIdx = null;
+        setStatus('Camera idle', 'warning');
+        updateAllUI();
+      }
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+    });
+
+    // View mode pills
+    document.querySelectorAll('.view-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.view = btn.dataset.view;
+        document.querySelectorAll('.view-pill').forEach(p => {
+          const act = p.dataset.view === state.view;
+          p.dataset.active = String(act);
+          if (act) p.classList.remove('text-[var(--muted-foreground)]');
+          else p.classList.add('text-[var(--muted-foreground)]');
+        });
+        el.wipeControlWrap.classList.toggle('hidden', state.view !== 'wipe');
+        el.blinkControlWrap.classList.toggle('hidden', state.view !== 'blink');
+        restartBlinkTimer();
+        renderMainCanvas();
+      });
+    });
+
+    // Customizable Reload Session & Marker Controls
+    el.inputSessionName.addEventListener('input', e => {
+      state.sessionName = e.target.value;
+      el.shotListTitle.textContent = `Shots in ${state.sessionName.trim() || 'Current Session'}`;
+      saveSessionHistory();
+    });
+
+    el.selectReloadCap.addEventListener('change', e => {
+      state.reloadCap = Number(e.target.value) || 0;
+      saveSessionHistory();
+      updateAllUI();
+    });
+
+    document.querySelectorAll('.shape-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.sessionShape = btn.dataset.shape;
+        saveSessionHistory();
+        updateAllUI();
+      });
+    });
+
+    document.getElementById('chkShowNumbers').addEventListener('change', e => {
+      state.showShotNumbers = e.target.checked;
+      saveSessionHistory();
+      renderMainCanvas();
+    });
+
+    document.getElementById('chkAutoCycleColor').addEventListener('change', e => {
+      state.autoCycleColor = e.target.checked;
+      saveSessionHistory();
+    });
+
+    document.getElementById('btnExitInspect').addEventListener('click', () => {
+      state.inspectedSessionId = null;
+      state.spotlightShotIdx = null;
+      updateAllUI();
+    });
+
+    // Simulator buttons
+    document.getElementById('simCaliber').addEventListener('change', e => { state.simCaliber = e.target.value; });
+    document.getElementById('chkSimSway').addEventListener('change', e => { state.simSway = e.target.checked; });
+    document.getElementById('chkSimLighting').addEventListener('change', e => { state.simLighting = e.target.checked; });
+    document.getElementById('chkSimOverlap').addEventListener('change', e => { state.simOverlap = e.target.checked; });
+
+    document.getElementById('btnFireOne').addEventListener('click', () => {
+      fireSimulatedShots([generateSimShotCoord()]);
+    });
+    document.getElementById('btnFireString').addEventListener('click', () => {
+      const pts = Array.from({ length: 5 }, () => generateSimShotCoord());
+      fireSimulatedShots(pts);
+    });
+    document.getElementById('btnSimNextMag').addEventListener('click', commitCurrentStringAsBaseline);
+    document.getElementById('btnSimReset').addEventListener('click', () => initSimulatorTarget(false));
+
+    // Photo mode buttons
+    document.getElementById('inputBeforePhoto').addEventListener('change', e => handlePhotoFile(e.target.files[0], 'before'));
+    document.getElementById('inputAfterPhoto').addEventListener('change', e => handlePhotoFile(e.target.files[0], 'after'));
+    document.getElementById('btnLoadSamplePair').addEventListener('click', loadSamplePhotoPair);
+    el.btnPhotoAutoAlign.addEventListener('click', () => runFullAlignmentAndDetection(false));
+    el.btnPhotoPromoteBaseline.addEventListener('click', commitCurrentStringAsBaseline);
+    el.btnPhotoPinAlign.addEventListener('click', () => {
+      state.pinAlignActive = true;
+      state.pinStage = 'before';
+      state.pinBeforePts = [];
+      state.pinAfterPts = [];
+      el.photoPinHelper.classList.remove('hidden');
+      el.photoPinPrompt.textContent = 'Tap 3 matching target landmarks on BEFORE (1/3)';
+      renderMainCanvas();
+    });
+    document.getElementById('btnCancelPinAlign').addEventListener('click', () => {
+      state.pinAlignActive = false;
+      el.photoPinHelper.classList.add('hidden');
+      renderMainCanvas();
+    });
+
+    // Live camera buttons
+    el.btnToggleCamera.addEventListener('click', () => {
+      if (state.liveActive) stopLiveCamera();
+      else startLiveCamera();
+    });
+    el.btnLiveBaseline.addEventListener('click', () => {
+      if (captureLiveVideoToCanvas(beforeCanvas)) {
+        alignedAfterCanvas.getContext('2d').drawImage(beforeCanvas, 0, 0);
+        rawAfterCanvas.getContext('2d').drawImage(beforeCanvas, 0, 0);
+        validMask.fill(1);
+        state.liveHasBaseline = true;
+        state.detectedShots = [];
+        state.liveStableFrames = 0;
+        el.btnLiveCheckNow.disabled = false;
+        el.btnLiveNextMag.disabled = false;
+        setStatus('Live baseline captured', 'success');
+        updateAllUI();
+      }
+    });
+    el.btnLiveCheckNow.addEventListener('click', () => {
+      if (captureLiveVideoToCanvas(rawAfterCanvas)) {
+        runFullAlignmentAndDetection(false);
+      }
+    });
+    el.btnLiveNextMag.addEventListener('click', commitCurrentStringAsBaseline);
+    document.getElementById('chkLiveAutoDetect').addEventListener('change', e => { state.liveAutoDetect = e.target.checked; });
+    document.getElementById('chkLiveMicAssist').addEventListener('change', e => {
+      state.liveMicAssist = e.target.checked;
+      if (state.liveActive) {
+        if (state.liveMicAssist) startMicAssist();
+        else stopMicAssist();
+      }
+    });
+    document.getElementById('sliderLiveZoom').addEventListener('input', e => {
+      state.liveZoom = parseFloat(e.target.value);
+      document.getElementById('readoutLiveZoom').textContent = `${state.liveZoom.toFixed(1)}x`;
+      if (state.liveHardwareZoom && state.liveStream) {
+        const vTrack = state.liveStream.getVideoTracks()[0];
+        if (vTrack) {
+          vTrack.applyConstraints({ advanced: [{ zoom: state.liveZoom }] }).catch(() => {});
+        }
+      }
+    });
+
+    // Viewport overlays & controls
+    document.getElementById('chkShowMPI').addEventListener('change', e => { state.showMPI = e.target.checked; renderMainCanvas(); });
+    document.getElementById('chkShowPriorMags').addEventListener('change', e => { state.showPriorMags = e.target.checked; renderMainCanvas(); });
+    document.getElementById('chkEditMarkers').addEventListener('change', e => {
+      state.editMarkers = e.target.checked;
+      el.canvasHint.textContent = state.editMarkers
+        ? 'Edit Hits ON: tap a marker to dismiss it, or tap anywhere to add a manual hit.'
+        : 'Tap target to fire a simulated shot • Toggle "Edit Hits" to dismiss or add hits.';
+    });
+
+    document.getElementById('sliderWipe').addEventListener('input', e => {
+      state.wipeRatio = Number(e.target.value) / 100;
+      renderMainCanvas();
+    });
+    document.getElementById('sliderBlinkHz').addEventListener('input', e => {
+      state.blinkHz = parseFloat(e.target.value);
+      document.getElementById('readoutBlinkHz').textContent = `${state.blinkHz.toFixed(1)} Hz`;
+      restartBlinkTimer();
+    });
+    el.btnBlinkPause.addEventListener('click', () => {
+      state.blinkPaused = !state.blinkPaused;
+      el.btnBlinkPause.textContent = state.blinkPaused ? 'Resume' : 'Pause';
+      restartBlinkTimer();
+    });
+
+    // Tuning sliders
+    document.getElementById('sliderSensitivity').addEventListener('input', e => {
+      state.sensitivity = Number(e.target.value);
+      document.getElementById('readoutSensitivity').textContent = `${state.sensitivity}%`;
+      rerunDetectionOnly();
+    });
+    document.getElementById('sliderTolerance').addEventListener('input', e => {
+      state.tolerance = Number(e.target.value);
+      document.getElementById('readoutTolerance').textContent = `${state.tolerance} px`;
+      rerunDetectionOnly();
+    });
+    document.getElementById('sliderMinHole').addEventListener('input', e => {
+      state.minHoleArea = Number(e.target.value);
+      document.getElementById('readoutMinHole').textContent = `${state.minHoleArea} px²`;
+      rerunDetectionOnly();
+    });
+    document.getElementById('sliderTargetWidthIn').addEventListener('input', e => {
+      state.targetWidthIn = parseFloat(e.target.value);
+      document.getElementById('readoutTargetWidthIn').textContent = `${state.targetWidthIn}"`;
+      updateAllUI();
+    });
+    document.getElementById('chkAnyContrast').addEventListener('change', e => {
+      state.anyContrast = e.target.checked;
+      rerunDetectionOnly();
+    });
+
+    // Collapsible tuning on mobile
+    const tuningBody = document.getElementById('tuningBody');
+    const tuningChevron = document.getElementById('tuningChevron');
+    const btnToggleTuning = document.getElementById('btnToggleTuning');
+    if (window.innerWidth < 640) {
+      tuningBody.classList.add('hidden');
+      tuningChevron.textContent = 'Show';
+      btnToggleTuning.setAttribute('aria-expanded', 'false');
+    }
+    btnToggleTuning.addEventListener('click', () => {
+      const hidden = tuningBody.classList.toggle('hidden');
+      tuningChevron.textContent = hidden ? 'Show' : 'Hide';
+      btnToggleTuning.setAttribute('aria-expanded', String(!hidden));
+    });
+
+    // Export annotated target snapshot (PNG) & Reload History (JSON) & Clear History
+    document.getElementById('btnExportSnapshot').addEventListener('click', () => {
+      const safeName = (state.sessionName || `reload-${state.magIndex}`).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const link = document.createElement('a');
+      link.download = `shotdiff-${safeName}.png`;
+      link.href = mainCanvas.toDataURL('image/png');
+      link.click();
+    });
+
+    document.getElementById('btnExportJSON').addEventListener('click', () => {
+      const data = {
+        exportedAt: new Date().toISOString(),
+        targetWidthIn: state.targetWidthIn,
+        sessions: state.history,
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = `shotdiff-sessions-${new Date().toISOString().slice(0, 10)}.json`;
+      link.href = url;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    document.getElementById('btnClearHistory').addEventListener('click', () => {
+      state.history = [];
+      state.magIndex = 1;
+      state.sessionName = 'Reload 1';
+      state.sessionColor = '#ef4444';
+      state.inspectedSessionId = null;
+      state.editingHistoryId = null;
+      state.spotlightShotIdx = null;
+      saveSessionHistory();
+      updateAllUI();
+      setStatus('Session history cleared', 'success');
+    });
+
+    // Live host theme sync
+    window.addEventListener('themechange', renderMainCanvas);
+
+    // Theme Toggle (persisted for indoor dark vs outdoor bright ranges)
+    const THEME_KEY = 'shotdiff_theme_v1';
+    const btnThemeToggle = document.getElementById('btnThemeToggle');
+    function applyTheme(mode) {
+      const isLight = mode === 'light';
+      document.documentElement.classList.toggle('light', isLight);
+      btnThemeToggle.textContent = isLight ? 'Dark' : 'Light';
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', isLight ? '#f4f5f7' : '#0d1014');
+      renderMainCanvas();
+    }
+    try {
+      const savedTheme = localStorage.getItem(THEME_KEY);
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        applyTheme(savedTheme);
+      } else {
+        applyTheme('dark');
+      }
+    } catch {
+      applyTheme('dark');
+    }
+    btnThemeToggle.addEventListener('click', () => {
+      const next = document.documentElement.classList.contains('light') ? 'dark' : 'light';
+      try { localStorage.setItem(THEME_KEY, next); } catch {}
+      applyTheme(next);
+    });
+
+    // Offline PWA Service Worker registration
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // Boot: restore persisted reload sessions & marker preferences
+    loadSessionHistory();
+    initSimulatorTarget(false);
+  })();
+  </script>
+</body>
+</html>
